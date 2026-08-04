@@ -354,7 +354,10 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
   const now = new Date('2026-08-02'); // Fixed to present date for consistency
   const signingDate = new Date(deal.targetSigningDate);
   const closingDate = new Date(deal.targetClosingDate);
-  const nextMilestoneDate = new Date(deal.nextMilestone.date);
+  // Derived, not stored: deal.nextMilestone goes stale the moment the team
+  // edits the timeline, so read the first open milestone instead.
+  const nextMilestone = deal.milestones.find(m => m.status !== 'done') ?? deal.nextMilestone;
+  const nextMilestoneDate = new Date(nextMilestone.date);
 
   const daysToSigning = Math.ceil((signingDate.getTime() - now.getTime()) / (1000 * 3600 * 24));
   const daysToClosing = Math.ceil((closingDate.getTime() - now.getTime()) / (1000 * 3600 * 24));
@@ -484,13 +487,13 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
                     Next key milestone
                   </Badge>
                   <span className="text-xs font-medium text-ink-soft" data-numeric>
-                    Due {new Date(deal.nextMilestone.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    Due {nextMilestoneDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                   </span>
                 </div>
 
                 {/* Full Milestone Name */}
                 <h3 className="text-sm sm:text-base font-semibold text-ink leading-snug break-words pt-0.5">
-                  {deal.nextMilestone.title}
+                  {nextMilestone.title}
                 </h3>
               </div>
 

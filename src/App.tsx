@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Deal, Role, Workstream, Risk, OpenPoint, Milestone, WeeklyUpdate, BrandingConfig, InsidedMember, CompanyFinancials, AccessLogEntry } from './types';
-import { INITIAL_DEALS } from './data/initialDeals';
 import { DEFAULT_TAB, isValidTab, tabById } from './navigation';
 import { Navbar } from './components/Navbar';
 import { DealHeader } from './components/DealHeader';
@@ -29,8 +28,37 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [userEmail, setUserEmail] = useState<string>('');
   const [userPassword, setUserPassword] = useState<string>('test');
-  const [userAuthorizedDealIds, setUserAuthorizedDealIds] = useState<string[]>([]);
-  const [deals, setDeals] = useState<Deal[]>(INITIAL_DEALS);
+  const [isBooting, setIsBooting] = useState<boolean>(true);
+  // Deal data is served by the API, already filtered to this user's grants, so
+  // a browser only ever holds what it is entitled to. `null` means not fetched
+  // yet — distinct from a user who was granted nothing.
+  const [deals, setDeals] = useState<Deal[] | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Restore an existing session on reload rather than re-prompting. The cookie
+  // is httpOnly, so only the server can answer who this is.
+  useEffect(() => {
+    fetch('/api/me')
+      .then(r => (r.ok ? r.json() : null))
+      .then(user => {
+        if (user) {
+          setCurrentRole(user.role);
+          setUserEmail(user.email);
+          setIsAuthenticated(true);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setIsBooting(false));
+  }, []);
+
+  // Deals are behind the session, so this only runs once authenticated.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    fetch('/api/deals')
+      .then(r => (r.ok ? r.json() : []))
+      .then(setDeals)
+      .catch(() => setDeals([]));
+  }, [isAuthenticated]);
 
   // The `.dark` class belongs on <html>, not on a nested wrapper: the body
   // background, the `dark:` variants and anything portalled outside the app
@@ -81,24 +109,29 @@ export default function App() {
   const [showSetupWizard, setShowSetupWizard] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
 
-  const currentDeal = deals.find(d => d.id === currentDealId) || deals[0];
-
-  // Build authorized users map from all deals' access logs
-  const authorizedUsers = useMemo(() => {
-    const map = new Map<string, Role>();
-    deals.forEach(deal => {
-      deal.accessLog.forEach(entry => {
-        map.set(entry.email.toLowerCase(), entry.role);
-      });
-    });
-    return map;
+  // Every deal in `deals` is one the server already cleared, so there is no
+  // client-side authorization list left to keep in sync.
+  useEffect(() => {
+    if (deals && deals.length > 0 && !deals.some(d => d.id === currentDealId)) {
+      setCurrentDealId(deals[0].id);
+    }
   }, [deals]);
 
-  // Helper to update current deal state
+  // The single funnel every mutation below goes through, so persistence is one
+  // call in one place rather than an endpoint per entity.
   const updateCurrentDeal = (updater: (prev: Deal) => Deal) => {
-    setDeals(prevDeals =>
-      prevDeals.map(d => (d.id === currentDeal.id ? updater(d) : d))
-    );
+    if (!currentDeal) return;
+    const next = updater(currentDeal);
+    setDeals(prevDeals => (prevDeals ?? []).map(d => (d.id === next.id ? next : d)));
+
+    fetch(`/api/deals/${next.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(next)
+    })
+      .then(r => setSaveError(r.ok ? null : 'Change not saved — you may not have edit rights on this deal.'))
+      // Silence here would look identical to a successful save.
+      .catch(() => setSaveError('Change not saved — the cockpit server is unreachable.'));
   };
 
   // Handlers for workstream edits
@@ -159,11 +192,12 @@ export default function App() {
     }));
   };
 
-  // Handlers for milestones
-  const handleUpdateMilestone = (updatedM: Milestone) => {
+  // Handlers for milestones. Add/edit/delete all funnel through one setter;
+  // kept sorted by date so the timeline strip renders in chronological order.
+  const handleSetMilestones = (next: Milestone[]) => {
     updateCurrentDeal(deal => ({
       ...deal,
-      milestones: deal.milestones.map(m => m.id === updatedM.id ? updatedM : m),
+      milestones: [...next].sort((a, b) => a.date.localeCompare(b.date)),
       lastUpdated: new Date().toISOString()
     }));
   };
@@ -279,44 +313,69 @@ export default function App() {
     setIsCoachOpen(true);
   };
 
-  const handleLoginSuccess = (role: Role, email: string, password: string = 'test') => {
-    // Find all deals this user has access to
-    const userDealIds: string[] = [];
-    deals.forEach(deal => {
-      const entry = deal.accessLog.find(e => e.email.toLowerCase() === email.toLowerCase());
-      if (entry) {
-        userDealIds.push(...entry.dealIds);
-      }
-    });
-
-    const uniqueDealIds = Array.from(new Set(userDealIds));
-    const firstDeal = uniqueDealIds.length > 0 ? uniqueDealIds[0] : deals[0].id;
-
+  // The server has already validated these and set the session cookie; the
+  // deal list and the authorized ids follow from the effects above.
+  const handleLoginSuccess = (role: Role, email: string) => {
     setCurrentRole(role);
     setUserEmail(email);
-    setUserPassword(password);
-    setUserAuthorizedDealIds(uniqueDealIds);
-    setCurrentDealId(firstDeal);
     setIsAuthenticated(true);
   };
 
   const handleLogout = () => {
+    fetch('/api/logout', { method: 'POST' }).catch(() => {});
     setIsAuthenticated(false);
     setUserEmail('');
-    setUserPassword('test');
-    setUserAuthorizedDealIds([]);
+    setDeals([]); // do not leave another user's deals in memory
   };
 
   const handleChangePassword = (newPassword: string) => {
     setUserPassword(newPassword);
   };
 
-  if (!isAuthenticated) {
-    return <LoginView onLoginSuccess={handleLoginSuccess} authorizedUsers={authorizedUsers} />;
+  // Showing the login form before /api/me answers would flash it at users who
+  // already have a valid session.
+  if (isBooting || (isAuthenticated && deals === null)) {
+    return (
+      <div className="min-h-dvh bg-chrome flex items-center justify-center text-on-chrome-muted text-sm">
+        Loading cockpit…
+      </div>
+    );
   }
+
+  if (!isAuthenticated || deals === null) {
+    return <LoginView onLoginSuccess={handleLoginSuccess} />;
+  }
+
+  // Authenticated but granted nothing. Previously impossible — everyone saw
+  // every deal — so this state needs saying out loud rather than hanging.
+  if (deals.length === 0) {
+    return (
+      <div className="min-h-dvh bg-chrome flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <p className="text-on-chrome text-sm max-w-sm">
+          You do not have access to any deal yet. Ask the deal team to add{' '}
+          <strong className="font-semibold">{userEmail}</strong> to the access log.
+        </p>
+        <button
+          onClick={handleLogout}
+          className="text-on-chrome-muted text-xs underline min-h-11 cursor-pointer"
+        >
+          Sign out
+        </button>
+      </div>
+    );
+  }
+
+  // Declared after the guards above so it is a Deal, never undefined.
+  const currentDeal = deals.find(d => d.id === currentDealId) ?? deals[0];
 
   return (
     <div className="min-h-dvh bg-canvas text-ink flex flex-col">
+      {saveError && (
+        <div role="alert" className="bg-crit text-on-crit text-sm px-4 py-2.5 text-center">
+          {saveError}
+        </div>
+      )}
+
       {/* Keyboard users can jump the header's ~15 controls in one Tab. */}
       <a href="#main" className="skip-link">
         Skip to main content
@@ -326,7 +385,6 @@ export default function App() {
       <Navbar
         currentRole={currentRole}
         deals={deals}
-        authorizedDealIds={userAuthorizedDealIds}
         currentDeal={currentDeal}
         onSelectDeal={setCurrentDealId}
         onOpenCoach={() => handleOpenCoachWithPrompt()}
@@ -394,7 +452,7 @@ export default function App() {
           <TimelineView
             deal={currentDeal}
             currentRole={currentRole}
-            onUpdateMilestone={handleUpdateMilestone}
+            onSetMilestones={handleSetMilestones}
             onOpenCoach={handleOpenCoachWithPrompt}
           />
         )}
@@ -479,8 +537,17 @@ export default function App() {
         <DealSetupWizardModal
           onClose={() => setShowSetupWizard(false)}
           onCreateDeal={(newDeal) => {
-            setDeals(prev => [newDeal, ...prev]);
-            setCurrentDealId(newDeal.id);
+            fetch('/api/deals', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(newDeal)
+            })
+              .then(r => {
+                if (!r.ok) return setSaveError('Mandate not created — a firm admin is required.');
+                setDeals(prev => [newDeal, ...(prev ?? [])]);
+                setCurrentDealId(newDeal.id);
+              })
+              .catch(() => setSaveError('Mandate not created — the cockpit server is unreachable.'));
           }}
         />
       )}

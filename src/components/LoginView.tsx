@@ -3,41 +3,42 @@ import { Role } from '../types';
 import { Lock, Mail, ArrowRight, ShieldCheck, AlertCircle, Building2, Loader2 } from 'lucide-react';
 
 interface LoginViewProps {
-  onLoginSuccess: (role: Role, email: string, password?: string) => void;
-  authorizedUsers?: Map<string, Role>;
+  onLoginSuccess: (role: Role, email: string) => void;
 }
 
-export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, authorizedUsers }) => {
+export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // Credentials are checked by the server, which sets an httpOnly session
+  // cookie. This component no longer knows any passwords or roles.
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setIsLoading(true);
 
-    setTimeout(() => {
-      const trimmedEmail = email.trim().toLowerCase();
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), password }),
+      });
 
-      // Test firm admin credentials
-      if ((trimmedEmail === 'admin@test.com' || trimmedEmail === 'admin') && password === 'admin') {
-        onLoginSuccess('firm_admin', trimmedEmail);
-      }
-      // Initial deal team setup credentials
-      else if ((trimmedEmail === 'farkas@test.com' || trimmedEmail === 'farkas') && password === 'farkas') {
-        onLoginSuccess('deal_team', trimmedEmail);
-      }
-      // Check if email is in authorized users (from access log)
-      else if (authorizedUsers && authorizedUsers.has(trimmedEmail) && password === 'test') {
-        const role = authorizedUsers.get(trimmedEmail)!;
-        onLoginSuccess(role, trimmedEmail);
-      } else {
-        setError('Invalid credentials. Please enter valid login details.');
+      if (!res.ok) {
+        const { error } = await res.json().catch(() => ({ error: null }));
+        setError(error || 'Invalid credentials. Please enter valid login details.');
         setIsLoading(false);
+        return;
       }
-    }, 400);
+
+      const user = await res.json();
+      onLoginSuccess(user.role, user.email);
+    } catch {
+      setError('Could not reach the cockpit server. Please try again.');
+      setIsLoading(false);
+    }
   };
 
   // The sign-in screen is always dark, so it uses the non-flipping `chrome`

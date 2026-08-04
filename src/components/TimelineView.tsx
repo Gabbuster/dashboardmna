@@ -10,59 +10,94 @@ import {
   History, 
   Edit2, 
   Sparkles, 
-  X, 
-  ShieldAlert 
+  X,
+  ShieldAlert,
+  Plus,
+  Trash2
 } from 'lucide-react';
 
 interface TimelineViewProps {
   deal: Deal;
   currentRole: Role;
-  onUpdateMilestone: (updated: Milestone) => void;
+  onSetMilestones: (milestones: Milestone[]) => void;
   onOpenCoach: (prompt?: string) => void;
 }
 
 export const TimelineView: React.FC<TimelineViewProps> = ({
   deal,
   currentRole,
-  onUpdateMilestone,
+  onSetMilestones,
   onOpenCoach
 }) => {
   const [selectedMilestone, setSelectedMilestone] = useState<Milestone | null>(null);
-  const [editingMilestone, setEditingMilestone] = useState<Milestone | null>(null);
+  // One draft powers both "add" and "edit" — an id not yet in deal.milestones
+  // means we're adding, so no separate mode flag is needed.
+  const [draft, setDraft] = useState<Milestone | null>(null);
 
   // Escape dismisses whichever overlay is open.
   useEscapeKey(() => {
     setSelectedMilestone(null);
-    setEditingMilestone(null);
+    setDraft(null);
   });
 
-  const [newDate, setNewDate] = useState('');
   const [moveReason, setMoveReason] = useState('');
 
   const isDealTeam = currentRole === 'deal_team' || currentRole === 'firm_admin';
 
-  const handleSaveDateChange = (e: React.FormEvent) => {
+  const original = draft ? deal.milestones.find(m => m.id === draft.id) : undefined;
+  const isNew = !!draft && !original;
+  const dateShifted = !!original && original.date !== draft?.date;
+
+  const startAdd = () => {
+    setDraft({
+      id: `m-${Date.now()}`,
+      title: '',
+      date: '',
+      status: 'on_track',
+      criticalPath: false
+    });
+    setMoveReason('');
+  };
+
+  const startEdit = (m: Milestone) => {
+    setDraft(m);
+    setMoveReason('');
+  };
+
+  const handleDelete = (m: Milestone) => {
+    onSetMilestones(deal.milestones.filter(x => x.id !== m.id));
+  };
+
+  const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingMilestone || !newDate) return;
+    if (!draft || !draft.title.trim() || !draft.date) return;
 
-    const existingChanges = editingMilestone.dateChanges || [];
-    const changeRecord = {
-      from: editingMilestone.date,
-      to: newDate,
-      reason: moveReason || 'Schedule adjustment by deal team',
-      date: new Date().toISOString().split('T')[0]
-    };
+    if (isNew) {
+      onSetMilestones([...deal.milestones, draft]);
+      setDraft(null);
+      return;
+    }
 
-    const updated: Milestone = {
-      ...editingMilestone,
-      date: newDate,
-      originalDate: editingMilestone.originalDate || editingMilestone.date,
-      status: 'moved',
-      dateChanges: [changeRecord, ...existingChanges]
-    };
+    // Existing milestone: a date move is recorded in the shift tracker.
+    const updated: Milestone = dateShifted
+      ? {
+          ...draft,
+          originalDate: original!.originalDate || original!.date,
+          status: draft.status === original!.status ? 'moved' : draft.status,
+          dateChanges: [
+            {
+              from: original!.date,
+              to: draft.date,
+              reason: moveReason || 'Schedule adjustment by deal team',
+              date: new Date().toISOString().split('T')[0]
+            },
+            ...(original!.dateChanges || [])
+          ]
+        }
+      : draft;
 
-    onUpdateMilestone(updated);
-    setEditingMilestone(null);
+    onSetMilestones(deal.milestones.map(m => (m.id === updated.id ? updated : m)));
+    setDraft(null);
   };
 
   return (
@@ -78,6 +113,15 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             Critical path timeline and week-over-week date change tracker
           </p>
         </div>
+
+        {isDealTeam && (
+          <button
+            onClick={startAdd}
+            className="min-h-11 sm:min-h-0 px-3 py-2 bg-brand text-on-brand text-xs font-semibold rounded-lg hover:bg-brand-hover flex items-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" /> Add Milestone
+          </button>
+        )}
       </div>
 
       {/* Mobile-Friendly Horizontal Timeline Visualizer (TL-3).
@@ -89,6 +133,12 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         <h3 className="text-xs font-semibold uppercase tracking-wide text-on-chrome-muted mb-4">
           Mandate horizon timeline
         </h3>
+
+        {deal.milestones.length === 0 && (
+          <p className="text-xs text-on-chrome-muted">
+            No milestones set yet{isDealTeam ? ' — use “Add Milestone” to build the timeline.' : '.'}
+          </p>
+        )}
 
         <ol className="flex items-start min-w-[37.5rem] justify-between relative px-3">
           {/* Connector Line */}
@@ -171,9 +221,28 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
               return (
                 <div
                   key={m.id}
-                  className="p-3 rounded-xl border border-line-strong bg-strong text-ink-soft font-bold text-xs sm:text-sm flex items-center justify-between"
+                  className="p-3 rounded-xl border border-line-strong bg-strong text-ink-soft font-bold text-xs sm:text-sm flex items-center justify-between gap-2"
                 >
                   <span>{m.title}</span>
+
+                  {isDealTeam && (
+                    <div className="flex items-center space-x-1 shrink-0">
+                      <button
+                        onClick={() => startEdit(m)}
+                        className="min-h-11 sm:min-h-0 p-1.5 text-ink-muted hover:text-ink-soft rounded cursor-pointer"
+                        title="Edit milestone"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(m)}
+                        className="min-h-11 sm:min-h-0 p-1.5 text-ink-muted hover:text-crit-ink rounded cursor-pointer"
+                        title="Delete milestone"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             }
@@ -239,17 +308,22 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                   )}
 
                   {isDealTeam && (
-                    <button
-                      onClick={() => {
-                        setEditingMilestone(m);
-                        setNewDate(m.date);
-                        setMoveReason('');
-                      }}
-                      className="min-h-11 sm:min-h-0 p-1.5 text-ink-muted hover:text-ink-soft rounded hover:bg-strong cursor-pointer"
-                      title="Adjust Milestone Date"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
+                    <>
+                      <button
+                        onClick={() => startEdit(m)}
+                        className="min-h-11 sm:min-h-0 p-1.5 text-ink-muted hover:text-ink-soft rounded hover:bg-strong cursor-pointer"
+                        title="Edit milestone"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(m)}
+                        className="min-h-11 sm:min-h-0 p-1.5 text-ink-muted hover:text-crit-ink rounded hover:bg-strong cursor-pointer"
+                        title="Delete milestone"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -300,17 +374,17 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         </div>
       )}
 
-      {/* Edit Milestone Date Modal (Deal Team) */}
-      {editingMilestone && (
+      {/* Add / Edit Milestone Modal (Deal Team) */}
+      {draft && (
         <div className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs flex items-center justify-center p-4">
-          <form role="dialog" aria-modal="true" aria-labelledby="timeline-view-dialog-2-title" onSubmit={handleSaveDateChange} className="bg-surface rounded-xl shadow-xl border border-line w-full max-w-md p-6 space-y-4">
+          <form role="dialog" aria-modal="true" aria-labelledby="timeline-view-dialog-2-title" onSubmit={handleSave} className="bg-surface rounded-xl shadow-xl border border-line w-full max-w-md p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-line">
               <h3 className="font-bold text-ink text-base" id="timeline-view-dialog-2-title">
-                Shift Date: {editingMilestone.title}
+                {isNew ? 'Add Milestone' : `Edit: ${original!.title}`}
               </h3>
               <button
                 type="button"
-                onClick={() => setEditingMilestone(null)}
+                onClick={() => setDraft(null)}
                 className="min-h-11 sm:min-h-0 p-1 text-ink-muted hover:text-ink-soft rounded"
               >
                 <X className="w-5 h-5" />
@@ -318,36 +392,78 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-ink-soft mb-1" htmlFor="timeline-view-new-target-date-1">
-                New Target Date
+              <label className="block text-xs font-semibold text-ink-soft mb-1" htmlFor="timeline-view-milestone-title">
+                Milestone Title
               </label>
-              <input id="timeline-view-new-target-date-1"
-                type="date"
-                value={newDate}
-                onChange={(e) => setNewDate(e.target.value)}
+              <input id="timeline-view-milestone-title"
+                type="text"
+                value={draft.title}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                placeholder="e.g. Management Presentation"
                 className="w-full text-xs p-2.5 rounded-lg border border-line-strong font-semibold"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-ink-soft mb-1" htmlFor="timeline-view-reason-for-shift-2">
-                Reason for Shift
+              <label className="block text-xs font-semibold text-ink-soft mb-1" htmlFor="timeline-view-new-target-date-1">
+                Target Date
               </label>
-              <textarea id="timeline-view-reason-for-shift-2"
-                value={moveReason}
-                onChange={(e) => setMoveReason(e.target.value)}
-                rows={3}
-                placeholder="Brief board-level reason for date adjustment..."
-                className="w-full text-xs p-2.5 rounded-lg border border-line-strong font-medium"
+              <input id="timeline-view-new-target-date-1"
+                type="date"
+                value={draft.date}
+                onChange={(e) => setDraft({ ...draft, date: e.target.value })}
+                className="w-full text-xs p-2.5 rounded-lg border border-line-strong font-semibold"
                 required
               />
             </div>
 
+            <div>
+              <label className="block text-xs font-semibold text-ink-soft mb-1" htmlFor="timeline-view-milestone-status">
+                Status
+              </label>
+              <select id="timeline-view-milestone-status"
+                value={draft.status}
+                onChange={(e) => setDraft({ ...draft, status: e.target.value as MilestoneStatus })}
+                className="w-full text-xs p-2.5 rounded-lg border border-line-strong font-semibold bg-surface text-ink"
+              >
+                <option value="on_track">On track</option>
+                <option value="at_risk">At risk</option>
+                <option value="moved">Moved</option>
+                <option value="done">Done</option>
+              </select>
+            </div>
+
+            <label className="flex items-center gap-2 text-xs font-semibold text-ink-soft cursor-pointer">
+              <input
+                type="checkbox"
+                checked={draft.criticalPath}
+                onChange={(e) => setDraft({ ...draft, criticalPath: e.target.checked })}
+                className="w-4 h-4"
+              />
+              On the critical path
+            </label>
+
+            {dateShifted && (
+              <div>
+                <label className="block text-xs font-semibold text-ink-soft mb-1" htmlFor="timeline-view-reason-for-shift-2">
+                  Reason for Shift
+                </label>
+                <textarea id="timeline-view-reason-for-shift-2"
+                  value={moveReason}
+                  onChange={(e) => setMoveReason(e.target.value)}
+                  rows={3}
+                  placeholder="Brief board-level reason for date adjustment..."
+                  className="w-full text-xs p-2.5 rounded-lg border border-line-strong font-medium"
+                  required
+                />
+              </div>
+            )}
+
             <div className="flex justify-end space-x-2 pt-3 border-t border-line">
               <button
                 type="button"
-                onClick={() => setEditingMilestone(null)}
+                onClick={() => setDraft(null)}
                 className="min-h-11 sm:min-h-0 px-4 py-2 border border-line-strong text-ink-soft text-xs font-semibold rounded-lg hover:bg-subtle"
               >
                 Cancel
@@ -356,7 +472,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                 type="submit"
                 className="min-h-11 sm:min-h-0 px-4 py-2 bg-brand text-on-brand text-xs font-semibold rounded-lg hover:bg-brand-hover"
               >
-                Save & Record Delta
+                {isNew ? 'Add Milestone' : dateShifted ? 'Save & Record Delta' : 'Save'}
               </button>
             </div>
           </form>

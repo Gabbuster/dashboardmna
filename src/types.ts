@@ -179,6 +179,18 @@ export interface AccessLogEntry {
   addedBy: string;
 }
 
+/** A row of the server-side audit trail. Written only by the API. */
+export interface AccessEvent {
+  ts: string;
+  email: string | null;
+  role: string | null;
+  action: string;
+  dealIds: string[] | null;
+  status: number;
+  ip: string | null;
+  userAgent: string | null;
+}
+
 export interface Deal {
   id: string;
   codeName: string;

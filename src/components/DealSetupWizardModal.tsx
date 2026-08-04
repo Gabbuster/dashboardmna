@@ -104,7 +104,10 @@ export const DealSetupWizardModal: React.FC<DealSetupWizardModalProps> = ({
       sentUpdates: [],
       insidedMembers: [],
       coachAuditLog: [],
-      escalatedQuestions: []
+      escalatedQuestions: [],
+      // Without this the deal is created with nobody granted, so even its
+      // creator loses it the moment the server starts scoping reads.
+      accessLog: []
     };
 
     onCreateDeal(newDeal);

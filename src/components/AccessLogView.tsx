@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Deal, Role, AccessLogEntry } from '../types';
+import React, { useEffect, useState } from 'react';
+import { Deal, Role, AccessLogEntry, AccessEvent } from '../types';
 import { Plus, X, Check, Mail, Clock, User, AlertCircle, Trash2, Edit2 } from 'lucide-react';
 import { Button, IconButton, useEscapeKey } from './ui/primitives';
 
@@ -28,6 +28,20 @@ export const AccessLogView: React.FC<AccessLogViewProps> = ({
   const [emailError, setEmailError] = useState('');
 
   const isDealTeam = currentRole === 'deal_team' || currentRole === 'firm_admin';
+
+  // "Permissions" is who may enter; "Activity" is who actually did. They are
+  // different questions and the second one is the one auditors ask.
+  const [view, setView] = useState<'permissions' | 'activity'>('permissions');
+  const [events, setEvents] = useState<AccessEvent[] | null>(null);
+
+  useEffect(() => {
+    if (view !== 'activity') return;
+    setEvents(null);
+    fetch('/api/access-events')
+      .then(r => (r.ok ? r.json() : []))
+      .then(setEvents)
+      .catch(() => setEvents([]));
+  }, [view]);
 
   useEscapeKey(() => {
     setShowAddModal(false);
@@ -139,12 +153,30 @@ export const AccessLogView: React.FC<AccessLogViewProps> = ({
         <div>
           <h2 className="text-lg font-semibold text-ink">Access Log</h2>
           <p className="text-sm text-ink-muted mt-1">
-            {isDealTeam
-              ? `${deal.accessLog.length} ${deal.accessLog.length === 1 ? 'person' : 'people'} have access to this deal`
-              : 'View who has access to this deal.'}
+            {view === 'activity'
+              ? 'Every request recorded server-side. Append-only.'
+              : isDealTeam
+                ? `${deal.accessLog.length} ${deal.accessLog.length === 1 ? 'person' : 'people'} have access to this deal`
+                : 'View who has access to this deal.'}
           </p>
+
+          <div role="tablist" className="inline-flex mt-3 rounded-lg border border-line-soft p-0.5">
+            {(['permissions', 'activity'] as const).map(v => (
+              <button
+                key={v}
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => setView(v)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md capitalize cursor-pointer transition-colors ${
+                  view === v ? 'bg-brand text-on-brand' : 'text-ink-muted'
+                }`}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
         </div>
-        {isDealTeam && (
+        {isDealTeam && view === 'permissions' && (
           <Button
             variant="primary"
             size="sm"
@@ -158,6 +190,7 @@ export const AccessLogView: React.FC<AccessLogViewProps> = ({
       </div>
 
       {/* Access log entries - Card grid */}
+      {view === 'permissions' && (
       <div className="space-y-3">
         {deal.accessLog && deal.accessLog.length > 0 ? (
           <div className="grid gap-3">
@@ -245,6 +278,49 @@ export const AccessLogView: React.FC<AccessLogViewProps> = ({
           </div>
         )}
       </div>
+      )}
+
+      {view === 'activity' && (
+        <div className="border border-line-soft rounded-lg overflow-x-auto">
+          {events === null ? (
+            <p className="text-sm text-ink-muted p-6 text-center">Loading activity…</p>
+          ) : events.length === 0 ? (
+            <p className="text-sm text-ink-muted p-6 text-center">No recorded activity yet.</p>
+          ) : (
+            <table className="w-full text-left text-xs whitespace-nowrap">
+              <thead className="bg-surface-raised text-ink-muted uppercase tracking-wide">
+                <tr>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">When</th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">Who</th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">Action</th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">Deals</th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">Result</th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">IP</th>
+                </tr>
+              </thead>
+              <tbody>
+                {events.map((e, i) => (
+                  <tr key={i} className="border-t border-line-soft">
+                    <td className="px-4 py-2.5 text-ink-muted">
+                      {new Date(e.ts).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-2.5 text-ink">
+                      {e.email || 'anonymous'}
+                      {e.role && <span className="text-ink-muted"> · {e.role}</span>}
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-ink">{e.action}</td>
+                    <td className="px-4 py-2.5 text-ink-muted">{e.dealIds?.join(', ') || '—'}</td>
+                    <td className={`px-4 py-2.5 font-semibold ${e.status >= 400 ? 'text-error' : 'text-ink-muted'}`}>
+                      {e.status}
+                    </td>
+                    <td className="px-4 py-2.5 text-ink-muted">{e.ip || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
 
       {/* Add/Edit Access Modal */}
       {(showAddModal || editingEntry) && (
