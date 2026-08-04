@@ -170,6 +170,15 @@ export interface KeyDocument {
   isFinal?: boolean;
 }
 
+export interface AccessLogEntry {
+  id: string;
+  email: string;
+  role: Role;
+  dealIds: string[];
+  addedAt: string;
+  addedBy: string;
+}
+
 export interface Deal {
   id: string;
   codeName: string;
@@ -193,6 +202,7 @@ export interface Deal {
   sentUpdates: WeeklyUpdate[];
   coachAuditLog: CoachAuditItem[];
   escalatedQuestions: EscalatedQuestion[];
+  accessLog: AccessLogEntry[];
   companyFinancials?: CompanyFinancials;
   keyDocuments?: KeyDocument[];
 }

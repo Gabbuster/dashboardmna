@@ -13,12 +13,24 @@ app.use(express.json({ limit: '5mb' }));
 
 // Lazy init for Gemini API
 let aiClient: GoogleGenAI | null = null;
-function getGeminiClient(): GoogleGenAI {
+function getGeminiClient(userProvidedKey?: string): GoogleGenAI {
+  const apiKey = userProvidedKey || process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY environment variable is missing.');
+  }
+  // Always create a new client if user provides their own key
+  if (userProvidedKey) {
+    return new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build'
+        }
+      }
+    });
+  }
+  // Cache the environment variable client
   if (!aiClient) {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      throw new Error('GEMINI_API_KEY environment variable is missing.');
-    }
     aiClient = new GoogleGenAI({
       apiKey,
       httpOptions: {
@@ -34,13 +46,13 @@ function getGeminiClient(): GoogleGenAI {
 // API Route for Deal Coach AI Assistant
 app.post('/api/coach/chat', async (req, res) => {
   try {
-    const { question, dealData, userRole, language = 'en' } = req.body;
+    const { question, dealData, userRole, language = 'en', geminiApiKey } = req.body;
 
     if (!question || !dealData) {
       return res.status(400).json({ error: 'Missing question or deal data in request.' });
     }
 
-    const ai = getGeminiClient();
+    const ai = getGeminiClient(geminiApiKey);
 
     const systemInstruction = `
 You are "Deal Coach", an integrated AI assistant embedded inside the DealCockpit M&A application.

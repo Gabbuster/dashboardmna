@@ -531,6 +531,24 @@ export const INITIAL_DEALS: Deal[] = [
         question: 'Will the seller lower their price if we push back on equity retention?',
         status: 'pending'
       }
+    ],
+    accessLog: [
+      {
+        id: 'access-1',
+        email: 'astrid.lindgren@nordiccorp.se',
+        role: 'client_exec',
+        dealIds: ['project-titan'],
+        addedAt: '2026-08-01T14:30:00Z',
+        addedBy: 'Elena Rostova (VP)'
+      },
+      {
+        id: 'access-2',
+        email: 'marcus.weiss@freshfields.com',
+        role: 'deal_team',
+        dealIds: ['project-titan', 'project-helios'],
+        addedAt: '2026-07-25T10:15:00Z',
+        addedBy: 'Elena Rostova (VP)'
+      }
     ]
   },
   {
@@ -704,6 +722,7 @@ export const INITIAL_DEALS: Deal[] = [
       }
     ],
     coachAuditLog: [],
-    escalatedQuestions: []
+    escalatedQuestions: [],
+    accessLog: []
   }
 ];

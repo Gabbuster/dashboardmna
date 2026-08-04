@@ -1,13 +1,4 @@
-import {
-  LayoutDashboard,
-  Layers,
-  AlertTriangle,
-  CalendarClock,
-  Send,
-  FileText,
-  UserCheck,
-  type LucideIcon,
-} from 'lucide-react';
+import { type LucideIcon } from 'lucide-react';
 
 /**
  * The single source of truth for the cockpit's top-level sections.
@@ -22,17 +13,18 @@ export interface TabDef {
   label: string;
   /** Used in the page header and document title, where room allows. */
   longLabel: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
 }
 
 export const TABS: readonly TabDef[] = [
-  { id: 'home', label: 'Overview', longLabel: 'Deal Overview', icon: LayoutDashboard },
-  { id: 'workstreams', label: 'Workstreams', longLabel: 'Workstreams', icon: Layers },
-  { id: 'risks', label: 'Risks', longLabel: 'Risks & Open Points', icon: AlertTriangle },
-  { id: 'timeline', label: 'Timeline', longLabel: 'Timeline & Milestones', icon: CalendarClock },
-  { id: 'updates', label: 'Updates', longLabel: 'Weekly Updates', icon: Send },
-  { id: 'documents', label: 'Key Docs', longLabel: 'Key Deal Documents', icon: FileText },
-  { id: 'insiders', label: 'Insiders', longLabel: 'Insided Members', icon: UserCheck },
+  { id: 'home', label: 'Overview', longLabel: 'Deal Overview' },
+  { id: 'workstreams', label: 'Workstreams', longLabel: 'Workstreams' },
+  { id: 'risks', label: 'Risks', longLabel: 'Risks & Open Points' },
+  { id: 'timeline', label: 'Timeline', longLabel: 'Timeline & Milestones' },
+  { id: 'updates', label: 'Updates', longLabel: 'Weekly Updates' },
+  { id: 'documents', label: 'Key Docs', longLabel: 'Key Deal Documents' },
+  { id: 'insiders', label: 'Insiders', longLabel: 'Insided Members' },
+  { id: 'access', label: 'Access Log', longLabel: 'Access Log' },
 ] as const;
 
 export const DEFAULT_TAB = TABS[0].id;

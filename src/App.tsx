@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Deal, Role, Workstream, Risk, OpenPoint, Milestone, WeeklyUpdate, BrandingConfig, InsidedMember, CompanyFinancials } from './types';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Deal, Role, Workstream, Risk, OpenPoint, Milestone, WeeklyUpdate, BrandingConfig, InsidedMember, CompanyFinancials, AccessLogEntry } from './types';
 import { INITIAL_DEALS } from './data/initialDeals';
 import { DEFAULT_TAB, isValidTab, tabById } from './navigation';
 import { Navbar } from './components/Navbar';
@@ -11,6 +11,7 @@ import { TimelineView } from './components/TimelineView';
 import { InsidedMembersView } from './components/InsidedMembersView';
 import { KeyDocumentsView } from './components/KeyDocumentsView';
 import { WeeklyUpdatesView } from './components/WeeklyUpdatesView';
+import { AccessLogView } from './components/AccessLogView';
 import { WeeklyUpdateModal } from './components/WeeklyUpdateModal';
 import { DealCoachDrawer } from './components/DealCoachDrawer';
 import { DealSetupWizardModal } from './components/DealSetupWizardModal';
@@ -27,6 +28,8 @@ export default function App() {
   });
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [userEmail, setUserEmail] = useState<string>('');
+  const [userPassword, setUserPassword] = useState<string>('test');
+  const [userAuthorizedDealIds, setUserAuthorizedDealIds] = useState<string[]>([]);
   const [deals, setDeals] = useState<Deal[]>(INITIAL_DEALS);
 
   // The `.dark` class belongs on <html>, not on a nested wrapper: the body
@@ -79,6 +82,17 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
 
   const currentDeal = deals.find(d => d.id === currentDealId) || deals[0];
+
+  // Build authorized users map from all deals' access logs
+  const authorizedUsers = useMemo(() => {
+    const map = new Map<string, Role>();
+    deals.forEach(deal => {
+      deal.accessLog.forEach(entry => {
+        map.set(entry.email.toLowerCase(), entry.role);
+      });
+    });
+    return map;
+  }, [deals]);
 
   // Helper to update current deal state
   const updateCurrentDeal = (updater: (prev: Deal) => Deal) => {
@@ -216,6 +230,31 @@ export default function App() {
     }));
   };
 
+  // Handler for access log
+  const handleAddAccessLogEntry = (entry: AccessLogEntry) => {
+    updateCurrentDeal(deal => ({
+      ...deal,
+      accessLog: [entry, ...deal.accessLog],
+      lastUpdated: new Date().toISOString()
+    }));
+  };
+
+  const handleUpdateAccessLogEntry = (entry: AccessLogEntry) => {
+    updateCurrentDeal(deal => ({
+      ...deal,
+      accessLog: deal.accessLog.map(e => (e.id === entry.id ? entry : e)),
+      lastUpdated: new Date().toISOString()
+    }));
+  };
+
+  const handleDeleteAccessLogEntry = (entryId: string) => {
+    updateCurrentDeal(deal => ({
+      ...deal,
+      accessLog: deal.accessLog.filter(e => e.id !== entryId),
+      lastUpdated: new Date().toISOString()
+    }));
+  };
+
   // Handler for question escalation
   const handleEscalateQuestion = (questionText: string) => {
     updateCurrentDeal(deal => ({
@@ -240,19 +279,40 @@ export default function App() {
     setIsCoachOpen(true);
   };
 
-  const handleLoginSuccess = (role: Role, email: string) => {
+  const handleLoginSuccess = (role: Role, email: string, password: string = 'test') => {
+    // Find all deals this user has access to
+    const userDealIds: string[] = [];
+    deals.forEach(deal => {
+      const entry = deal.accessLog.find(e => e.email.toLowerCase() === email.toLowerCase());
+      if (entry) {
+        userDealIds.push(...entry.dealIds);
+      }
+    });
+
+    const uniqueDealIds = Array.from(new Set(userDealIds));
+    const firstDeal = uniqueDealIds.length > 0 ? uniqueDealIds[0] : deals[0].id;
+
     setCurrentRole(role);
     setUserEmail(email);
+    setUserPassword(password);
+    setUserAuthorizedDealIds(uniqueDealIds);
+    setCurrentDealId(firstDeal);
     setIsAuthenticated(true);
   };
 
   const handleLogout = () => {
     setIsAuthenticated(false);
     setUserEmail('');
+    setUserPassword('test');
+    setUserAuthorizedDealIds([]);
+  };
+
+  const handleChangePassword = (newPassword: string) => {
+    setUserPassword(newPassword);
   };
 
   if (!isAuthenticated) {
-    return <LoginView onLoginSuccess={handleLoginSuccess} />;
+    return <LoginView onLoginSuccess={handleLoginSuccess} authorizedUsers={authorizedUsers} />;
   }
 
   return (
@@ -265,8 +325,8 @@ export default function App() {
       {/* 1. Header & Navigation Navbar */}
       <Navbar
         currentRole={currentRole}
-        onRoleChange={setCurrentRole}
         deals={deals}
+        authorizedDealIds={userAuthorizedDealIds}
         currentDeal={currentDeal}
         onSelectDeal={setCurrentDealId}
         onOpenCoach={() => handleOpenCoachWithPrompt()}
@@ -276,7 +336,9 @@ export default function App() {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         userEmail={userEmail}
+        userPassword={userPassword}
         onLogout={handleLogout}
+        onChangePassword={handleChangePassword}
         theme={theme}
         onToggleTheme={handleToggleTheme}
       />
@@ -365,6 +427,18 @@ export default function App() {
             onUpdateKeyDocuments={handleUpdateKeyDocuments}
           />
         )}
+
+        {/* 8. Access Log Tab (firm_admin & deal_team) */}
+        {activeTab === 'access' && (currentRole === 'firm_admin' || currentRole === 'deal_team') && (
+          <AccessLogView
+            deal={currentDeal}
+            deals={deals}
+            currentRole={currentRole}
+            onAddAccessLogEntry={handleAddAccessLogEntry}
+            onUpdateAccessLogEntry={handleUpdateAccessLogEntry}
+            onDeleteAccessLogEntry={handleDeleteAccessLogEntry}
+          />
+        )}
       </main>
 
       {/* Footer — chrome tokens, so it stays navy in both themes rather than
@@ -389,6 +463,7 @@ export default function App() {
         initialPrompt={coachInitialPrompt}
         activeTab={activeTab}
         onEscalateQuestion={handleEscalateQuestion}
+        userEmail={userEmail}
       />
 
       {showWeeklyUpdateModal && (

@@ -39,6 +39,17 @@ interface ChatMessage {
   timestamp: string;
 }
 
+interface DealCoachDrawerProps {
+  deal: Deal;
+  userRole: Role;
+  isOpen: boolean;
+  onClose: () => void;
+  initialPrompt?: string;
+  activeTab: string;
+  onEscalateQuestion: (question: string) => void;
+  userEmail?: string;
+}
+
 export const DealCoachDrawer: React.FC<DealCoachDrawerProps> = ({
   deal,
   userRole,
@@ -46,7 +57,8 @@ export const DealCoachDrawer: React.FC<DealCoachDrawerProps> = ({
   onClose,
   initialPrompt,
   activeTab,
-  onEscalateQuestion
+  onEscalateQuestion,
+  userEmail
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -117,6 +129,10 @@ export const DealCoachDrawer: React.FC<DealCoachDrawerProps> = ({
     setIsLoading(true);
 
     try {
+      const geminiApiKey = userEmail
+        ? localStorage.getItem(`gemini_api_key_${userEmail}`)
+        : null;
+
       const response = await fetch('/api/coach/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -124,7 +140,8 @@ export const DealCoachDrawer: React.FC<DealCoachDrawerProps> = ({
           question: query,
           dealData: deal,
           userRole,
-          language
+          language,
+          geminiApiKey: geminiApiKey || undefined
         })
       });
 

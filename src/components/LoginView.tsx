@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Role } from '../types';
-import { Lock, Mail, ArrowRight, ShieldCheck, AlertCircle, KeyRound, Building2, Loader2 } from 'lucide-react';
+import { Lock, Mail, ArrowRight, ShieldCheck, AlertCircle, Building2, Loader2 } from 'lucide-react';
 
 interface LoginViewProps {
-  onLoginSuccess: (role: Role, email: string) => void;
+  onLoginSuccess: (role: Role, email: string, password?: string) => void;
+  authorizedUsers?: Map<string, Role>;
 }
 
-export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
+export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, authorizedUsers }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -19,33 +20,25 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
 
     setTimeout(() => {
       const trimmedEmail = email.trim().toLowerCase();
-      
-      if (trimmedEmail === 'exec@gmail.com' && password === 'test') {
-        onLoginSuccess('client_exec', 'exec@gmail.com');
-      } else if (trimmedEmail === 'deal@gmail.com' && password === 'test') {
-        onLoginSuccess('deal_team', 'deal@gmail.com');
+
+      // Test firm admin credentials
+      if ((trimmedEmail === 'admin@test.com' || trimmedEmail === 'admin') && password === 'admin') {
+        onLoginSuccess('firm_admin', trimmedEmail);
+      }
+      // Initial deal team setup credentials
+      else if ((trimmedEmail === 'farkas@test.com' || trimmedEmail === 'farkas') && password === 'farkas') {
+        onLoginSuccess('deal_team', trimmedEmail);
+      }
+      // Check if email is in authorized users (from access log)
+      else if (authorizedUsers && authorizedUsers.has(trimmedEmail) && password === 'test') {
+        const role = authorizedUsers.get(trimmedEmail)!;
+        onLoginSuccess(role, trimmedEmail);
       } else {
         setError('Invalid credentials. Please enter valid login details.');
         setIsLoading(false);
       }
     }, 400);
   };
-
-  const handleQuickFill = (demoEmail: string, demoRole: Role) => {
-    setEmail(demoEmail);
-    setPassword('test');
-    setError(null);
-    setIsLoading(true);
-
-    setTimeout(() => {
-      onLoginSuccess(demoRole, demoEmail);
-    }, 300);
-  };
-
-  const DEMO_ACCOUNTS: { label: string; email: string; role: Role }[] = [
-    { label: 'Exec view', email: 'exec@gmail.com', role: 'client_exec' },
-    { label: 'Deal member', email: 'deal@gmail.com', role: 'deal_team' },
-  ];
 
   // The sign-in screen is always dark, so it uses the non-flipping `chrome`
   // tokens rather than the theme-following surface tokens.
@@ -171,37 +164,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
               )}
             </button>
           </form>
-
-          {/* Quick Demo Access Options */}
-          <div className="pt-5 border-t border-chrome-line space-y-3">
-            <div className="flex items-center justify-between gap-2 text-xs text-on-chrome-muted">
-              <span className="font-semibold uppercase tracking-wide">Quick demo accounts</span>
-              <span>Password: test</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {DEMO_ACCOUNTS.map(({ label, email: demoEmail, role }) => (
-                <button
-                  key={demoEmail}
-                  type="button"
-                  disabled={isLoading}
-                  onClick={() => handleQuickFill(demoEmail, role)}
-                  className="p-3 bg-chrome hover:bg-chrome-raised border border-chrome-line rounded-lg text-left transition-colors duration-200 group cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-brand-ink">{label}</span>
-                    <KeyRound
-                      className="w-3.5 h-3.5 text-on-chrome-muted group-hover:text-brand-ink transition-colors duration-200"
-                      aria-hidden="true"
-                    />
-                  </span>
-                  <span className="block text-xs font-mono text-on-chrome-muted mt-1">
-                    {demoEmail}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
 
         </div>
 

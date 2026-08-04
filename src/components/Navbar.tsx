@@ -12,11 +12,12 @@ import {
 } from 'lucide-react';
 import { TABS } from '../navigation';
 import { Button, IconButton } from './ui/primitives';
+import { ProfileMenu } from './ProfileMenu';
 
 interface NavbarProps {
   currentRole: Role;
-  onRoleChange: (role: Role) => void;
   deals: Deal[];
+  authorizedDealIds?: string[];
   currentDeal: Deal;
   onSelectDeal: (dealId: string) => void;
   onOpenCoach: () => void;
@@ -26,7 +27,9 @@ interface NavbarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   userEmail?: string;
+  userPassword?: string;
   onLogout?: () => void;
+  onChangePassword?: (newPassword: string) => void;
   theme?: 'light' | 'dark';
   onToggleTheme?: () => void;
 }
@@ -73,8 +76,8 @@ const ChromeSelect: React.FC<
  */
 export const Navbar: React.FC<NavbarProps> = ({
   currentRole,
-  onRoleChange,
   deals,
+  authorizedDealIds = [],
   currentDeal,
   onSelectDeal,
   onOpenCoach,
@@ -84,7 +87,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   setActiveTab,
   userEmail,
+  userPassword = 'test',
   onLogout,
+  onChangePassword,
   theme = 'light',
   onToggleTheme,
 }) => {
@@ -113,7 +118,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </div>
 
-          {/* Context switchers: own line under lg, inline from lg up. */}
+          {/* Deal selector */}
           <div className="flex items-center gap-2 w-full order-last lg:order-none lg:w-auto lg:ml-1">
             <span className="h-6 w-px bg-chrome-line hidden lg:block" aria-hidden="true" />
 
@@ -124,31 +129,19 @@ export const Navbar: React.FC<NavbarProps> = ({
               onChange={(e) => onSelectDeal(e.target.value)}
               className="flex-1 lg:flex-none lg:w-64"
             >
-              {deals.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.codeName} (
-                  {d.type === 'buy_side'
-                    ? 'Buy'
-                    : d.type === 'sell_side'
-                      ? 'Sell'
-                      : 'Carve-Out'}
-                  )
-                </option>
-              ))}
-            </ChromeSelect>
-
-            <ChromeSelect
-              id="role-switcher"
-              label="Simulated role"
-              value={currentRole}
-              onChange={(e) => onRoleChange(e.target.value as Role)}
-              className="flex-1 lg:flex-none lg:w-32"
-            >
-              {(Object.keys(ROLE_LABELS) as Role[]).map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABELS[r]}
-                </option>
-              ))}
+              {deals
+                .filter(d => authorizedDealIds.length === 0 || authorizedDealIds.includes(d.id))
+                .map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.codeName} (
+                    {d.type === 'buy_side'
+                      ? 'Buy'
+                      : d.type === 'sell_side'
+                        ? 'Sell'
+                        : 'Carve-Out'}
+                    )
+                  </option>
+                ))}
             </ChromeSelect>
           </div>
 
@@ -201,14 +194,21 @@ export const Navbar: React.FC<NavbarProps> = ({
               </IconButton>
             )}
 
-            {onLogout && (
+            {onLogout && userEmail && onChangePassword && (
               <div className="flex items-center gap-1.5 border-l border-chrome-line pl-1.5 ml-0.5">
-                {userEmail && (
-                  <span className="hidden xl:inline text-xs text-on-chrome-muted font-mono truncate max-w-[14rem]">
-                    {userEmail}
-                  </span>
-                )}
-                <IconButton label="Sign out of DealCockpit" tone="chrome" onClick={onLogout}>
+                <ProfileMenu
+                  userEmail={userEmail}
+                  storedPassword={userPassword}
+                  onLogout={onLogout}
+                  onChangePassword={onChangePassword}
+                />
+                {/* Mobile fallback logout button */}
+                <IconButton
+                  label="Sign out of DealCockpit"
+                  tone="chrome"
+                  onClick={onLogout}
+                  className="lg:hidden"
+                >
                   <LogOut className="w-4 h-4" />
                 </IconButton>
               </div>
@@ -221,7 +221,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       <nav aria-label="Deal sections" className="border-t border-chrome-line">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           <ul className="flex items-center gap-1 sm:gap-2 scroll-rail">
-            {TABS.map(({ id, label, longLabel, icon: Icon }) => {
+            {TABS.filter(tab => tab.id !== 'access' || currentRole === 'firm_admin' || currentRole === 'deal_team').map(({ id, label, longLabel }) => {
               const isActive = activeTab === id;
               return (
                 <li key={id} className="shrink-0">
@@ -230,13 +230,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                     onClick={() => setActiveTab(id)}
                     aria-current={isActive ? 'page' : undefined}
                     title={longLabel}
-                    className={`inline-flex items-center gap-2 px-2.5 py-3 border-b-2 whitespace-nowrap text-sm transition-colors duration-200 cursor-pointer ${
+                    className={`px-2.5 py-3 border-b-2 whitespace-nowrap text-sm transition-colors duration-200 cursor-pointer ${
                       isActive
                         ? 'border-brand text-on-chrome font-semibold'
                         : 'border-transparent text-on-chrome-muted hover:text-on-chrome font-medium'
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                     {label}
                   </button>
                 </li>
