@@ -1,0 +1,6 @@
+{
+  "name": "DealCockpit M&A Advisor Platform",
+  "description": "White-label M&A deal cockpit and Deal Coach AI assistant for M&A advisory firms and their clients.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

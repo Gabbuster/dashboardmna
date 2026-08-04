@@ -1,0 +1,393 @@
+@import "tailwindcss";
+
+/* ============================================================================
+   DealCockpit — Design System
+   ----------------------------------------------------------------------------
+   Pattern   : Executive Dashboard + Data-Dense (Trust & Authority)
+   Style     : Minimalism & Swiss Style — borders over shadows, no gradients
+   Palette   : Professional navy + trust blue, gold for advisory accents
+   Type      : IBM Plex Sans (conveys trust; excellent for tabular data)
+
+   Every colour a component uses is a SEMANTIC token defined once below and
+   flipped for dark mode in one place. Components must never reference a raw
+   palette step (bg-slate-200) or a raw hex — if a colour is missing here,
+   add a token rather than hardcoding it.
+   ========================================================================= */
+
+/* The theme is driven by a `.dark` class on the app root, not by the OS
+   setting. Without this, `dark:` utilities silently follow prefers-color-scheme
+   and ignore the in-app toggle. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* --------------------------------------------------------------------------
+   1. Token → utility bridge
+   `@theme inline` emits `var(--surface)` directly into each utility, so the
+   value resolves at the element and picks up `.dark` scope. A plain `@theme`
+   would freeze the value at `:root` and dark mode would not switch.
+   ----------------------------------------------------------------------- */
+@theme inline {
+  /* Structural surfaces */
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-strong: var(--strong);
+  --color-inverse: var(--inverse);
+  --color-inverse-raised: var(--inverse-raised);
+
+  /* Text */
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-muted: var(--ink-muted);
+  --color-on-inverse: var(--on-inverse);
+  --color-on-inverse-muted: var(--on-inverse-muted);
+
+  /* Lines */
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  /* Brand — interactive blue + navy "authority" fill */
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-surface: var(--brand-surface);
+  --color-brand-border: var(--brand-border);
+  --color-on-brand: var(--on-brand);
+
+  /* Gold — advisory / mandate accents */
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+
+  /* Status: positive / caution / critical / neutral.
+     Each has surface + border + ink (for tinted panels and badges) and
+     solid + on-solid (for filled indicators). */
+  --color-pos: var(--pos);
+  --color-pos-surface: var(--pos-surface);
+  --color-pos-border: var(--pos-border);
+  --color-pos-ink: var(--pos-ink);
+  --color-on-pos: var(--on-pos);
+
+  --color-caution: var(--caution);
+  --color-caution-surface: var(--caution-surface);
+  --color-caution-border: var(--caution-border);
+  --color-caution-ink: var(--caution-ink);
+  --color-on-caution: var(--on-caution);
+
+  --color-crit: var(--crit);
+  --color-crit-surface: var(--crit-surface);
+  --color-crit-border: var(--crit-border);
+  --color-crit-ink: var(--crit-ink);
+  --color-on-crit: var(--on-crit);
+
+  --color-neutral-surface: var(--neutral-surface);
+  --color-neutral-border: var(--neutral-border);
+  --color-neutral-ink: var(--neutral-ink);
+
+  /* Modal / drawer backdrop. Stays a dark scrim in both themes so overlay
+     contrast does not invert when the theme flips. */
+  --color-scrim: var(--scrim);
+
+  /* Chrome: app header, footer, modal title bars, login hero. Deliberately
+     does NOT flip with the theme — the navy frame is brand furniture, and
+     inverting it would turn the header white in dark mode. Distinct from
+     `inverse`, which is the neutral-primary button fill and *should* flip. */
+  --color-chrome: var(--chrome);
+  --color-chrome-raised: var(--chrome-raised);
+  --color-chrome-line: var(--chrome-line);
+  --color-on-chrome: var(--on-chrome);
+  --color-on-chrome-muted: var(--on-chrome-muted);
+
+  /* Typography */
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo,
+    monospace;
+
+  /* Type scale. `2xs` exists so micro-labels have a named step instead of
+     the arbitrary text-[9px]/text-[10px]/text-[11px] that were in use. */
+  --text-2xs: 0.6875rem; /* 11px */
+  --text-2xs--line-height: 1.45;
+  --text-xs: 0.75rem; /* 12px */
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem; /* 14px */
+  --text-sm--line-height: 1.55;
+  --text-base: 0.9375rem; /* 15px */
+  --text-base--line-height: 1.6;
+
+  /* Radii — cards xl, controls lg, badges md. Nothing larger: a financial
+     cockpit reads as a document, not a consumer app. */
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 0.75rem;
+}
+
+/* --------------------------------------------------------------------------
+   2. Light mode (default)
+   ----------------------------------------------------------------------- */
+:root {
+  --canvas: #f1f5f9;
+  --surface: #ffffff;
+  --subtle: #f8fafc;
+  --strong: #eef2f7;
+  --inverse: #0f172a;
+  --inverse-raised: #1e293b;
+
+  --ink: #0f172a;
+  --ink-soft: #475569;
+  /* Darker than slate-500: #64748b clears 4.5:1 on white but only reaches
+     4.34:1 on the --canvas grey, where a lot of secondary text sits. */
+  --ink-muted: #59647a;
+  --on-inverse: #f8fafc;
+  /* Secondary text on an inverse fill. Must stay legible against --inverse,
+     which --ink-muted is not (2.4:1 on navy). */
+  --on-inverse-muted: #b6c2d3;
+
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+
+  /* sky-800 rather than sky-700: white-on-sky-700 measures 4.1:1, just under
+     the 4.5:1 floor for the small labels that sit on brand fills. */
+  --brand: #075985;
+  --brand-hover: #0c4a6e;
+  --brand-ink: #075985;
+  --brand-surface: #eff6ff;
+  --brand-border: #bfdbfe;
+  --on-brand: #ffffff;
+
+  --gold: #b45309;
+  --gold-ink: #92400e;
+
+  /* emerald-800: white-on-emerald-700 is only 3.77:1. */
+  --pos: #065f46;
+  --pos-surface: #ecfdf5;
+  --pos-border: #a7f3d0;
+  --pos-ink: #065f46;
+  --on-pos: #ffffff;
+
+  --caution: #b45309;
+  --caution-surface: #fffbeb;
+  --caution-border: #fde68a;
+  --caution-ink: #92400e;
+  --on-caution: #ffffff;
+
+  --crit: #b91c1c;
+  --crit-surface: #fef2f2;
+  --crit-border: #fecaca;
+  --crit-ink: #991b1b;
+  --on-crit: #ffffff;
+
+  --neutral-surface: #f1f5f9;
+  --neutral-border: #e2e8f0;
+  --neutral-ink: #475569;
+
+  --scrim: rgb(2 6 23 / 0.55);
+
+  /* Same in both themes — see the note in @theme above. */
+  --chrome: #0f172a;
+  --chrome-raised: #1e293b;
+  --chrome-line: #293347;
+  --on-chrome: #f8fafc;
+  --on-chrome-muted: #94a3b8;
+}
+
+/* --------------------------------------------------------------------------
+   3. Dark mode — deep navy canvas, raised cards, WCAG AA text throughout
+   ----------------------------------------------------------------------- */
+.dark {
+  color-scheme: dark;
+
+  --canvas: #020617;
+  --surface: #0e1223;
+  --subtle: #161b2e;
+  --strong: #1e2438;
+  --inverse: #e2e8f0;
+  --inverse-raised: #cbd5e1;
+
+  --ink: #f1f5f9;
+  --ink-soft: #cbd5e1;
+  --ink-muted: #94a3b8;
+  --on-inverse: #0f172a;
+  --on-inverse-muted: #475569;
+
+  --line: #293347;
+  --line-strong: #3b475e;
+
+  /* On a dark canvas the brand fill inverts: a bright accent carrying dark
+     text, which reads far better than deep blue with white text (3.6:1). */
+  --brand: #38bdf8;
+  --brand-hover: #7dd3fc;
+  --brand-ink: #7dd3fc;
+  --brand-surface: #0c1c33;
+  --brand-border: #1e3a5f;
+  --on-brand: #082f49;
+
+  --gold: #d97706;
+  --gold-ink: #fcd34d;
+
+  /* Same inversion as the brand fill: bright indicator, dark label. */
+  --pos: #34d399;
+  --pos-surface: #06231c;
+  --pos-border: #14503c;
+  --pos-ink: #6ee7b7;
+  --on-pos: #04251b;
+
+  --caution: #d97706;
+  --caution-surface: #241a06;
+  --caution-border: #5c3c0c;
+  --caution-ink: #fcd34d;
+  --on-caution: #1c1207;
+
+  --crit: #f87171;
+  --crit-surface: #2a0e11;
+  --crit-border: #62222a;
+  --crit-ink: #fca5a5;
+  --on-crit: #2a0507;
+
+  --neutral-surface: #161b2e;
+  --neutral-border: #293347;
+  --neutral-ink: #cbd5e1;
+
+  --scrim: rgb(0 0 0 / 0.72);
+
+  /* Chrome sits *above* the near-black dark canvas, so it stays navy and
+     reads as raised rather than inverting to white. */
+  --chrome: #0b1020;
+  --chrome-raised: #1a2135;
+  --chrome-line: #232c40;
+  --on-chrome: #f1f5f9;
+  --on-chrome-muted: #94a3b8;
+}
+
+/* --------------------------------------------------------------------------
+   4. Base layer
+   ----------------------------------------------------------------------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Financial figures line up in columns rather than jittering per digit. */
+  table,
+  [data-numeric] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+
+  /* One visible focus treatment for every interactive element. Keyboard-only,
+     so pointer users never see a stray ring. */
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  /* Form controls inherit the token surfaces instead of being patched
+     afterwards with !important overrides. */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    background-color: var(--surface);
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--ink-muted);
+    opacity: 1;
+  }
+
+  select option {
+    background-color: var(--surface);
+    color: var(--ink);
+  }
+
+  /* Removes the 300ms tap delay on touch without disabling zoom. */
+  button,
+  [role="button"],
+  a,
+  select,
+  summary {
+    touch-action: manipulation;
+  }
+
+  ::selection {
+    background-color: var(--brand-border);
+    color: var(--ink);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. Utilities
+   ----------------------------------------------------------------------- */
+@layer utilities {
+  /* Keyboard-only escape hatch past the nav. Visible when focused. */
+  .skip-link {
+    position: absolute;
+    left: 0.75rem;
+    top: -3rem;
+    z-index: 100;
+    padding: 0.625rem 1rem;
+    border-radius: var(--radius-lg);
+    background-color: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    transition: top 150ms ease-out;
+  }
+
+  .skip-link:focus {
+    top: 0.75rem;
+  }
+
+  /* Horizontally scrollable regions (dense tables, tab rails) keep a slim
+     themed scrollbar so the overflow is discoverable. */
+  .scroll-rail {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+    overscroll-behavior-x: contain;
+  }
+
+  .scroll-rail::-webkit-scrollbar {
+    height: 6px;
+  }
+
+  .scroll-rail::-webkit-scrollbar-thumb {
+    background-color: var(--line-strong);
+    border-radius: 999px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   6. Reduced motion — honour the OS setting rather than animating regardless
+   ----------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
