@@ -153,10 +153,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onClick={onOpenWeeklyUpdate}
                 id="btn-weekly-update-ritual"
                 className="hidden xl:inline-flex"
-                title="10-minute weekly status update workflow"
+                title="Update workstreams, risks, decisions and the timeline in one place"
               >
                 <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                Friday Ritual
+                Weekly Update
               </Button>
             )}
 

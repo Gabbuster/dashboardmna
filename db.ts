@@ -42,8 +42,25 @@ for (const deal of INITIAL_DEALS) insertDeal.run(deal.id, JSON.stringify(deal));
 
 const selectAllDeals = db.prepare('SELECT data FROM deals');
 
+// Rows written before weekly updates moved from a free-text `narrative` to
+// authored `lines` still have the old shape on disk. Normalise on read rather
+// than migrating the file, so older rows keep rendering without a migration
+// step.
+function normalizeDeal(deal: Deal): Deal {
+  return {
+    ...deal,
+    sentUpdates: (deal.sentUpdates || []).map(u => {
+      const legacy = u as unknown as { narrative?: string };
+      if (!Array.isArray((u as any).lines) && typeof legacy.narrative === 'string') {
+        return { ...u, lines: [{ id: `${u.id}-legacy`, text: legacy.narrative }] };
+      }
+      return Array.isArray((u as any).lines) ? u : { ...u, lines: [] };
+    })
+  };
+}
+
 export const listDeals = (): Deal[] =>
-  selectAllDeals.all().map(row => JSON.parse(row.data as string) as Deal);
+  selectAllDeals.all().map(row => normalizeDeal(JSON.parse(row.data as string) as Deal));
 
 export const createDeal = (deal: Deal): void => {
   insertDeal.run(deal.id, JSON.stringify(deal));

@@ -226,7 +226,10 @@ export const INITIAL_DEALS: Deal[] = [
         trend: 'worsening',
         mitigation: 'Offer 3-year earn-out bonus pool of €1.8M structured as retention milestone grant.',
         owner: 'Klarheit Deal Team',
-        isResolved: false
+        isResolved: false,
+        stake: ['dealbreaker'],
+        scores: { value: 4, certainty: 5, timing: 4, postClose: 3, exposure: 2 },
+        likelihood: 2
       },
       {
         id: 'risk-2',
@@ -235,7 +238,8 @@ export const INITIAL_DEALS: Deal[] = [
         trend: 'stable',
         mitigation: 'Structure buy-side W&I insurance policy with €250k retention to bridge seller liability cap gap.',
         owner: 'Legal Workstream',
-        isResolved: false
+        isResolved: false,
+        stake: ['price', 'timing']
       },
       {
         id: 'risk-3',
@@ -244,7 +248,10 @@ export const INITIAL_DEALS: Deal[] = [
         trend: 'improving',
         mitigation: 'Conducted customer interview diligence; key contract renewals executed through 2028.',
         owner: 'Commercial VDD',
-        isResolved: false
+        isResolved: false,
+        stake: ['price'],
+        scores: { value: 3, certainty: 2, timing: 2, postClose: 3, exposure: 2 },
+        likelihood: 4
       },
       {
         id: 'risk-4',
@@ -254,7 +261,8 @@ export const INITIAL_DEALS: Deal[] = [
         mitigation: 'Seller agreed to update standard DPA terms prior to Closing.',
         owner: 'Legal Workstream',
         isResolved: true,
-        resolvedDate: '2026-07-28'
+        resolvedDate: '2026-07-28',
+        stake: ['timing']
       }
     ],
     openPoints: [
@@ -468,7 +476,12 @@ export const INITIAL_DEALS: Deal[] = [
         date: '2026-08-01',
         headline: 'Diligence phase progressing on schedule; Legal & SPA warranty negotiation requires client review on liability caps.',
         overallStatus: 'amber',
-        narrative: 'During Week 31, confirmatory financial & tech diligence yielded strong results with recurring ARR verified at €24.2M (+3%). The primary focus has shifted to SPA negotiation where the seller introduced a €15M liability cap request. We advise introducing a W&I insurance structure to bridge this gap. Management presentation is scheduled for Friday 8 August.',
+        lines: [
+          { id: 'ln-1', text: 'Confirmatory financial & tech diligence yielded strong results with recurring ARR verified at €24.2M (+3%).', workstreamId: 'ws-finance' },
+          { id: 'ln-2', text: 'SPA negotiation in focus: seller introduced a €15M liability cap request.', workstreamId: 'ws-legal' },
+          { id: 'ln-3', text: 'We advise introducing a W&I insurance structure to bridge the liability cap gap.' },
+          { id: 'ln-4', text: 'Management presentation is scheduled for Friday 8 August.' }
+        ],
         recipientCount: 6,
         sentBy: 'Elena Rostova (VP)',
         workstreamSnapshot: [
@@ -487,7 +500,11 @@ export const INITIAL_DEALS: Deal[] = [
         date: '2026-07-25',
         headline: 'Confirmatory diligence kickoff complete; financial Q&A underway.',
         overallStatus: 'green',
-        narrative: 'Week 30 marked the launch of VDR diligence. KPMG and Thoughtworks launched workstreams. Initial VDR data completeness stands at 92%. Legal report indicates clean title with minor trademark updates needed in EU.',
+        lines: [
+          { id: 'ln-5', text: 'VDR diligence launched; KPMG and Thoughtworks workstreams underway.' },
+          { id: 'ln-6', text: 'Initial VDR data completeness stands at 92%.' },
+          { id: 'ln-7', text: 'Legal report indicates clean title with minor trademark updates needed in EU.', workstreamId: 'ws-legal' }
+        ],
         recipientCount: 6,
         sentBy: 'Elena Rostova (VP)',
         workstreamSnapshot: [
@@ -619,7 +636,10 @@ export const INITIAL_DEALS: Deal[] = [
         trend: 'stable',
         mitigation: 'Vendor VDD includes independent legal opinion from Garrigues confirming grandfathered solar tariffs.',
         owner: 'Solaria Legal Counsel',
-        isResolved: false
+        isResolved: false,
+        stake: ['price', 'dealbreaker'],
+        scores: { value: 3, certainty: 3, timing: 2, postClose: 3, exposure: 3 },
+        likelihood: 3
       }
     ],
     openPoints: [
@@ -713,7 +733,10 @@ export const INITIAL_DEALS: Deal[] = [
         date: '2026-07-31',
         headline: 'Process running smoothly; 14 NDAs signed and Teasers dispatched to top financial sponsors.',
         overallStatus: 'green',
-        narrative: 'Project Helios outreach launched successfully with 14 signed NDAs across Tier-1 infra funds. Vendor VDD reports are complete.',
+        lines: [
+          { id: 'ln-8', text: 'Project Helios outreach launched successfully with 14 signed NDAs across Tier-1 infra funds.' },
+          { id: 'ln-9', text: 'Vendor VDD reports are complete.' }
+        ],
         recipientCount: 4,
         sentBy: 'Henrik Vane (Partner)',
         workstreamSnapshot: [],

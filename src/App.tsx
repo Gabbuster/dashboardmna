@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Deal, Role, Workstream, Risk, OpenPoint, Milestone, WeeklyUpdate, BrandingConfig, InsidedMember, CompanyFinancials, AccessLogEntry } from './types';
+import { Deal, Role, Workstream, Risk, OpenPoint, Milestone, WeeklyUpdatePublishPayload, BrandingConfig, InsidedMember, CompanyFinancials, AccessLogEntry } from './types';
 import { DEFAULT_TAB, isValidTab, tabById } from './navigation';
 import { Navbar } from './components/Navbar';
 import { DealHeader } from './components/DealHeader';
@@ -176,6 +176,14 @@ export default function App() {
     }));
   };
 
+  const handleUpdateRiskAssessment = (riskId: string, severity: Risk['severity'], scores?: Risk['scores'], likelihood?: Risk['likelihood']) => {
+    updateCurrentDeal(deal => ({
+      ...deal,
+      risks: deal.risks.map(r => r.id === riskId ? { ...r, severity, scores, likelihood } : r),
+      lastUpdated: new Date().toISOString()
+    }));
+  };
+
   const handleCloseOpenPoint = (opId: string) => {
     updateCurrentDeal(deal => ({
       ...deal,
@@ -202,15 +210,75 @@ export default function App() {
     }));
   };
 
-  // Handlers for Weekly Updates
-  const handleSendWeeklyUpdate = (update: WeeklyUpdate) => {
-    updateCurrentDeal(deal => ({
-      ...deal,
-      sentUpdates: [update, ...deal.sentUpdates],
-      headline: update.headline,
-      overallStatus: update.overallStatus,
-      lastUpdated: new Date().toISOString()
-    }));
+  // The weekly update composer is the one place the deal team edits
+  // workstreams, risks, open points and milestone dates together, so
+  // publishing applies all of it in a single deal update rather than one PUT
+  // per section (which would otherwise race against itself).
+  const handlePublishWeeklyUpdate = (payload: WeeklyUpdatePublishPayload) => {
+    const { update, workstreamStatusChanges, newRisks, resolvedRiskIds, newOpenPoints, closedOpenPointIds, milestoneDateChanges, riskAssessmentUpdates } = payload;
+    const today = new Date().toISOString().split('T')[0];
+
+    updateCurrentDeal(deal => {
+      const commentaryByWorkstream = new Map(
+        update.lines.filter(l => l.workstreamId).map(l => [l.workstreamId as string, l.text])
+      );
+      const statusByWorkstream = new Map(workstreamStatusChanges.map(c => [c.id, c.status]));
+
+      const workstreams = deal.workstreams.map(w => {
+        const status = statusByWorkstream.get(w.id) ?? w.status;
+        const commentary = commentaryByWorkstream.get(w.id) ?? w.commentary;
+        if (status === w.status && commentary === w.commentary) return w;
+        return {
+          ...w,
+          status,
+          commentary,
+          history: [{ date: today, status, commentary, updatedBy: update.sentBy }, ...w.history]
+        };
+      });
+
+      const dateChangeByMilestone = new Map(milestoneDateChanges.map(c => [c.id, c]));
+      const milestones = deal.milestones.map(m => {
+        const change = dateChangeByMilestone.get(m.id);
+        if (!change) return m;
+        return {
+          ...m,
+          date: change.date,
+          originalDate: m.originalDate || m.date,
+          status: 'moved' as const,
+          dateChanges: [{ from: m.date, to: change.date, reason: change.reason, date: today }, ...(m.dateChanges || [])]
+        };
+      });
+
+      const assessmentById = new Map(riskAssessmentUpdates.map(a => [a.id, a]));
+      const risks = [
+        ...newRisks,
+        ...deal.risks.map(r => {
+          const resolved = resolvedRiskIds.includes(r.id) ? { isResolved: true, resolvedDate: today } : {};
+          const assessment = assessmentById.get(r.id);
+          const reassessed = assessment
+            ? { severity: assessment.severity, scores: assessment.scores, likelihood: assessment.likelihood }
+            : {};
+          return { ...r, ...reassessed, ...resolved };
+        })
+      ];
+
+      const openPoints = [
+        ...newOpenPoints,
+        ...deal.openPoints.map(p => closedOpenPointIds.includes(p.id) ? { ...p, isClosed: true, closedDate: today } : p)
+      ];
+
+      return {
+        ...deal,
+        workstreams,
+        milestones,
+        risks,
+        openPoints,
+        sentUpdates: [update, ...deal.sentUpdates],
+        headline: update.headline,
+        overallStatus: update.overallStatus,
+        lastUpdated: new Date().toISOString()
+      };
+    });
   };
 
   // Handlers for Branding
@@ -226,6 +294,16 @@ export default function App() {
     updateCurrentDeal(deal => ({
       ...deal,
       companyFinancials: updatedFinancials,
+      lastUpdated: new Date().toISOString()
+    }));
+  };
+
+  // Handler for the mandate lifecycle phases
+  const handleUpdatePhases = (phaseSet: string[], currentPhase: string) => {
+    updateCurrentDeal(deal => ({
+      ...deal,
+      phaseSet,
+      currentPhase,
       lastUpdated: new Date().toISOString()
     }));
   };
@@ -422,6 +500,7 @@ export default function App() {
             onSaveFinancials={handleUpdateFinancials}
             onCloseOpenPoint={handleCloseOpenPoint}
             onUpdateKeyDocuments={handleUpdateKeyDocuments}
+            onUpdatePhases={handleUpdatePhases}
           />
         )}
 
@@ -444,6 +523,7 @@ export default function App() {
             onAddOpenPoint={handleAddOpenPoint}
             onResolveRisk={handleResolveRisk}
             onCloseOpenPoint={handleCloseOpenPoint}
+            onUpdateRiskAssessment={handleUpdateRiskAssessment}
             onOpenCoach={handleOpenCoachWithPrompt}
           />
         )}
@@ -529,7 +609,7 @@ export default function App() {
           deal={currentDeal}
           currentRole={currentRole}
           onClose={() => setShowWeeklyUpdateModal(false)}
-          onSendUpdate={handleSendWeeklyUpdate}
+          onPublish={handlePublishWeeklyUpdate}
         />
       )}
 

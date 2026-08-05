@@ -24,15 +24,48 @@ export interface Workstream {
   isArchived?: boolean;
 }
 
+export type RiskStake = 'price' | 'timing' | 'dealbreaker';
+
+/**
+ * The five axes an exec actually reacts to when sizing a risk, each scored
+ * 1 (negligible) to 5 (severe) on a shared "how bad if it materialises" scale.
+ * Likelihood is deliberately not one of these — it is a different kind of
+ * number (a probability, not an impact) and lives separately on `Risk`.
+ */
+export interface RiskScores {
+  /** EV / EBITDA quality / price adjustment exposure. */
+  value: number;
+  /** Can this force a structural renegotiation or a walk-away. */
+  certainty: number;
+  /** Effect on signing / closing dates. */
+  timing: number;
+  /** Survives closing — integration, synergies, run-rate. */
+  postClose: number;
+  /** Regulatory, legal, ESG, reputational tail. */
+  exposure: number;
+}
+
 export interface Risk {
   id: string;
   title: string;
+  /** Always the current effective severity — either derived from `scores`
+   * (see computeSeverityFromScores) or, when the team had no time for the
+   * full breakdown, set directly as a backup single judgement call. */
   severity: Severity;
   trend: Trend;
   mitigation: string;
   owner: string;
   isResolved: boolean;
   resolvedDate?: string;
+  /** What actually breaks if this isn't resolved — the thing an exec needs to know. */
+  stake?: RiskStake[];
+  /** Full 5-axis breakdown behind `severity`, driving the risk's spider chart.
+   * Absent when the team used the quick "severity only" backup entry. */
+  scores?: RiskScores;
+  /** 1 (near-certain) to 5 (unlikely). A tail-risk downgrade only — never
+   * used to push severity up, only to soften a high score that is unlikely
+   * to actually land. */
+  likelihood?: number;
 }
 
 export interface OpenPoint {
@@ -61,18 +94,42 @@ export interface Milestone {
   dateChanges?: DateChange[];
 }
 
+/** One authored bullet in a weekly update. Optionally tagged to the
+ * workstream it's about — tagging also becomes that workstream's commentary
+ * and history entry for the cycle, so the author writes it once. */
+export interface UpdateLine {
+  id: string;
+  text: string;
+  workstreamId?: string;
+}
+
 export interface WeeklyUpdate {
   id: string;
   weekNumber: number;
   date: string;
   headline: string;
   overallStatus: DealStatus;
-  narrative: string;
+  lines: UpdateLine[];
   recipientCount: number;
   sentBy: string;
   workstreamSnapshot: { id: string; name: string; status: DealStatus; commentary: string }[];
   riskSnapshotCount: number;
   milestonesSnapshot: { title: string; date: string; status: MilestoneStatus }[];
+}
+
+/** Everything the weekly update composer collects in one sitting, applied to
+ * the deal in a single atomic publish rather than one PUT per section. */
+export interface WeeklyUpdatePublishPayload {
+  update: WeeklyUpdate;
+  workstreamStatusChanges: { id: string; status: DealStatus }[];
+  newRisks: Risk[];
+  resolvedRiskIds: string[];
+  newOpenPoints: OpenPoint[];
+  closedOpenPointIds: string[];
+  milestoneDateChanges: { id: string; date: string; reason: string }[];
+  /** Refreshed risk assessments for risks that already existed before this
+   * update — how the spider-chart datapoints stay current week to week. */
+  riskAssessmentUpdates: { id: string; severity: Severity; scores?: RiskScores; likelihood?: number }[];
 }
 
 export interface CoachAuditItem {

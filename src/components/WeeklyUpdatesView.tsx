@@ -35,12 +35,12 @@ export const WeeklyUpdatesView: React.FC<WeeklyUpdatesViewProps> = ({
     <div className="space-y-5">
       <SectionHeading
         title="Weekly Updates Archive"
-        subtitle="Branded weekly status snapshots dispatched to client management."
+        subtitle="Branded status updates dispatched to client management."
         actions={
           canDispatch && (
             <Button variant="primary" size="sm" onClick={onOpenWeeklyUpdate}>
               <Send className="w-3.5 h-3.5" aria-hidden="true" />
-              Run Friday Update Ritual
+              New Weekly Update
             </Button>
           )
         }
@@ -67,7 +67,7 @@ export const WeeklyUpdatesView: React.FC<WeeklyUpdatesViewProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-line">
                   <div className="flex items-center gap-2 min-w-0">
                     <h3 className="text-sm font-semibold text-ink">
-                      Week {up.weekNumber} snapshot
+                      Update #{up.weekNumber}
                     </h3>
                     <span className="text-xs text-ink-muted" data-numeric>
                       {up.date}
@@ -82,9 +82,17 @@ export const WeeklyUpdatesView: React.FC<WeeklyUpdatesViewProps> = ({
                   “{up.headline}”
                 </blockquote>
 
-                <p className="text-sm text-ink-soft leading-relaxed mt-2 bg-subtle border border-line rounded-lg p-3">
-                  {up.narrative}
-                </p>
+                {(up.lines?.length ?? 0) > 0 ? (
+                  <ul className="text-sm text-ink-soft leading-relaxed mt-2 bg-subtle border border-line rounded-lg p-3 space-y-1">
+                    {up.lines.map((line) => (
+                      <li key={line.id}>• {line.text}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-ink-soft italic mt-2 bg-subtle border border-line rounded-lg p-3">
+                    No material developments reported.
+                  </p>
+                )}
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted mt-3">
                   <span className="inline-flex items-center gap-1.5">

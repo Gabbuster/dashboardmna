@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Deal, Role, CompanyFinancials, Workstream, Risk, KeyDocument } from '../types';
 import { CompanyFinancialsModal } from './CompanyFinancialsModal';
+import { RiskRadarChart, RiskScoreSummary } from './RiskRadarChart';
 import { 
   ShieldCheck, 
   AlertTriangle, 
@@ -27,7 +28,9 @@ import {
   X,
   ChevronDown,
   ChevronUp,
-  ChevronRight
+  ChevronRight,
+  Pencil,
+  Send
 } from 'lucide-react';
 import {
   Badge,
@@ -53,6 +56,7 @@ interface DealHomeViewProps {
   onSaveFinancials?: (financials: CompanyFinancials) => void;
   onCloseOpenPoint?: (pointId: string) => void;
   onUpdateKeyDocuments?: (updatedDocs: KeyDocument[]) => void;
+  onUpdatePhases?: (phaseSet: string[], currentPhase: string) => void;
 }
 
 const DEFAULT_FINANCIALS: CompanyFinancials = {
@@ -285,12 +289,50 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
   onOpenWeeklyUpdate,
   onSaveFinancials,
   onCloseOpenPoint,
-  onUpdateKeyDocuments
+  onUpdateKeyDocuments,
+  onUpdatePhases
 }) => {
   const [showFinancialsModal, setShowFinancialsModal] = useState(false);
   const [selectedWorkstream, setSelectedWorkstream] = useState<Workstream | null>(null);
   const [selectedRisk, setSelectedRisk] = useState<Risk | null>(null);
   const [isTargetExpanded, setIsTargetExpanded] = useState(false);
+
+  // Phase editor state (deal team / firm admin only)
+  const [isEditingPhases, setIsEditingPhases] = useState(false);
+  const [draftPhases, setDraftPhases] = useState<string[]>(deal.phaseSet);
+  const [draftCurrentPhase, setDraftCurrentPhase] = useState(deal.currentPhase);
+  const [newPhaseName, setNewPhaseName] = useState('');
+
+  const startEditingPhases = () => {
+    setDraftPhases(deal.phaseSet);
+    setDraftCurrentPhase(deal.currentPhase);
+    setNewPhaseName('');
+    setIsEditingPhases(true);
+  };
+
+  const renamePhase = (idx: number, value: string) => {
+    setDraftPhases(prev => prev.map((p, i) => (i === idx ? value : p)));
+    if (draftPhases[idx] === draftCurrentPhase) setDraftCurrentPhase(value);
+  };
+
+  const removePhase = (idx: number) => {
+    setDraftPhases(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  const addPhase = () => {
+    const name = newPhaseName.trim();
+    if (!name || draftPhases.includes(name)) return;
+    setDraftPhases(prev => [...prev, name]);
+    setNewPhaseName('');
+  };
+
+  const savePhases = () => {
+    const cleaned = Array.from(new Set(draftPhases.map(p => p.trim()).filter(Boolean)));
+    if (cleaned.length === 0) return;
+    const current = cleaned.includes(draftCurrentPhase) ? draftCurrentPhase : cleaned[cleaned.length - 1];
+    onUpdatePhases?.(cleaned, current);
+    setIsEditingPhases(false);
+  };
 
   // Key Documents State
   const [showDocModal, setShowDocModal] = useState(false);
@@ -351,7 +393,7 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
   };
 
   // Calculate countdown days
-  const now = new Date('2026-08-02'); // Fixed to present date for consistency
+  const now = new Date();
   const signingDate = new Date(deal.targetSigningDate);
   const closingDate = new Date(deal.targetClosingDate);
   // Derived, not stored: deal.nextMilestone goes stale the moment the team
@@ -370,14 +412,69 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
   const finData = deal.companyFinancials || DEFAULT_FINANCIALS;
   const latestFY = finData.years[finData.years.length - 1] || finData.years[0];
 
-  // Active decisions to be taken
-  const pendingDecisions = deal.openPoints.filter(op => !op.isClosed);
+  // Active decisions to be taken — overdue first, since that's what an exec
+  // actually needs to act on.
+  const pendingDecisions = deal.openPoints
+    .filter(op => !op.isClosed)
+    .sort((a, b) => new Date(a.neededByDate).getTime() - new Date(b.neededByDate).getTime());
+  const overdueCount = pendingDecisions.filter(op => new Date(op.neededByDate) < now).length;
   const activeWorkstreams = deal.workstreams.filter(w => !w.isArchived);
   const activeRisks = deal.risks.filter(r => !r.isResolved);
 
+  // Publishing always prepends, so the latest update is simply the first
+  // element — no need to compare weekNumber, which isn't a reliable sort key
+  // once older seed data mixes ISO week numbers with a sequential counter.
+  const lastUpdate = deal.sentUpdates[0] ?? null;
+
   return (
     <div className="space-y-6">
-      
+
+      {/* 0. This week's update — the box formerly known as "Friday Ritual".
+          For the deal team it's the door into the single-page composer; for
+          everyone else it's a read of the last published lines, written by a
+          person rather than diffed from state. Always rendered, even with
+          nothing published yet: a card that only appears once there's news is
+          indistinguishable from a broken one. */}
+      {(isDealTeam || lastUpdate) && (
+        <Card pad="sm" className="space-y-2 border-l-4 border-l-brand">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-ink leading-tight">
+                {isDealTeam ? 'Weekly Update' : "This week's update"}
+              </h2>
+              <p className="text-2xs text-ink-muted mt-px">
+                {lastUpdate
+                  ? `Published ${new Date(lastUpdate.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · ${lastUpdate.sentBy}`
+                  : 'Nothing published yet'}
+              </p>
+            </div>
+            {isDealTeam && (
+              <Button variant="primary" size="sm" onClick={onOpenWeeklyUpdate} className="shrink-0">
+                <Send className="w-3 h-3" aria-hidden="true" />
+                {lastUpdate ? 'New update' : 'Start update'}
+              </Button>
+            )}
+          </div>
+          {lastUpdate && (
+            lastUpdate.lines.length > 0 ? (
+              <ol className="space-y-1 list-decimal list-inside marker:text-ink-muted marker:text-2xs">
+                {lastUpdate.lines.map((line) => {
+                  const ws = deal.workstreams.find((w) => w.id === line.workstreamId);
+                  return (
+                    <li key={line.id} className="text-xs text-ink leading-snug">
+                      {line.text}
+                      {ws && <Badge tone="brand" className="ml-1.5 align-middle">{ws.name}</Badge>}
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : (
+              <p className="text-xs text-ink-soft italic">No material developments to report this week.</p>
+            )
+          )}
+        </Card>
+      )}
+
       {/* 1. Mandate lifecycle + next milestone.
           The deal name, client/advisor and last-updated stamp that used to head
           this card now live in the persistent DealHeader, so they are visible on
@@ -399,9 +496,90 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
                   (mandate lifecycle)
                 </span>
               </h2>
-              <Badge tone="brand">Current: {deal.currentPhase}</Badge>
+              {isDealTeam && !isEditingPhases && (
+                <Button variant="ghost" size="sm" onClick={startEditingPhases}>
+                  <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                  Edit phases
+                </Button>
+              )}
             </div>
 
+            {/* Phase editor — deal team / firm admin only. Add, rename, remove
+                and mark the current phase inline; no separate modal, since the
+                list is already right here and short. */}
+            {isEditingPhases ? (
+              <div className="space-y-2.5">
+                <ul className="space-y-1.5">
+                  {draftPhases.map((phase, idx) => (
+                    <li
+                      key={idx}
+                      className="flex items-center gap-2 bg-subtle border border-line rounded-lg p-2"
+                    >
+                      <label className="sr-only" htmlFor={`phase-name-${idx}`}>
+                        Phase {idx + 1} name
+                      </label>
+                      <input
+                        id={`phase-name-${idx}`}
+                        type="text"
+                        value={phase}
+                        onChange={(e) => renamePhase(idx, e.target.value)}
+                        className="flex-1 min-w-0 bg-surface border border-line-strong rounded-md px-2.5 py-1.5 text-sm text-ink"
+                      />
+                      <Button
+                        type="button"
+                        variant={phase === draftCurrentPhase ? 'primary' : 'outline'}
+                        size="sm"
+                        onClick={() => setDraftCurrentPhase(phase)}
+                        className="shrink-0"
+                      >
+                        {phase === draftCurrentPhase ? 'Current' : 'Set current'}
+                      </Button>
+                      <IconButton
+                        label={`Remove ${phase || 'this phase'}`}
+                        tone="danger"
+                        onClick={() => removePhase(idx)}
+                      >
+                        <X className="w-4 h-4" />
+                      </IconButton>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="flex items-center gap-2">
+                  <label className="sr-only" htmlFor="new-phase-name">
+                    New phase name
+                  </label>
+                  <input
+                    id="new-phase-name"
+                    type="text"
+                    value={newPhaseName}
+                    onChange={(e) => setNewPhaseName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addPhase();
+                      }
+                    }}
+                    placeholder="New phase name"
+                    className="flex-1 min-w-0 bg-surface border border-line-strong rounded-md px-2.5 py-1.5 text-sm text-ink"
+                  />
+                  <Button type="button" variant="outline" size="sm" onClick={addPhase} className="shrink-0">
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    Add phase
+                  </Button>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1 border-t border-line">
+                  <Button variant="ghost" size="sm" onClick={() => setIsEditingPhases(false)}>
+                    Cancel
+                  </Button>
+                  <Button variant="primary" size="sm" onClick={savePhases}>
+                    Save
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <>
             {/* Mobile View Progress Bar */}
             <div className="block sm:hidden space-y-2">
               <div className="flex items-center justify-between gap-2 text-xs font-semibold text-ink">
@@ -431,7 +609,10 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
 
             {/* Desktop stepper. An ordered list, so the phase sequence is
                 conveyed structurally and not only by left-to-right placement. */}
-            <ol className="hidden sm:grid sm:grid-cols-3 md:grid-cols-6 gap-2">
+            <ol
+              className="hidden sm:grid gap-2"
+              style={{ gridTemplateColumns: `repeat(auto-fit, minmax(120px, 1fr))` }}
+            >
               {deal.phaseSet.map((phase, idx) => {
                 const currentIndex = deal.phaseSet.indexOf(deal.currentPhase);
                 const isCurrent = phase === deal.currentPhase;
@@ -467,10 +648,27 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
                 );
               })}
             </ol>
+              </>
+            )}
           </div>
 
           {/* Divider */}
           <div className="border-t border-line" />
+
+          {/* Signing/closing countdown — the two dates an exec actually tracks,
+              distinct from the operational "next milestone" below. */}
+          <dl className="grid grid-cols-2 gap-2">
+            <StatTile
+              label="Target signing"
+              value={`${daysToSigning}d`}
+              hint={signingDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+            />
+            <StatTile
+              label="Target closing"
+              value={`${daysToClosing}d`}
+              hint={closingDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+            />
+          </dl>
 
           {/* 2. AFTER: Next Key Milestone */}
           <div
@@ -675,7 +873,9 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
               key: risk.id,
               tone: severityTone(risk.severity),
               title: risk.title,
-              meta: `Lead: ${risk.owner}`,
+              meta: risk.stake?.length
+                ? `Lead: ${risk.owner} · Impacts ${risk.stake.join(', ')}`
+                : `Lead: ${risk.owner}`,
               badge: `${risk.severity} risk`,
               onSelect: () => setSelectedRisk(risk),
               actionHint: `View mitigation for ${risk.title}`,
@@ -695,7 +895,11 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
         <CardHeader
           as="h2"
           title="Key decisions to be taken"
-          subtitle="Governance decisions and approvals required from the Investment Committee and client leadership."
+          subtitle={
+            overdueCount > 0
+              ? `${overdueCount} overdue, ${pendingDecisions.length - overdueCount} pending — shown by urgency.`
+              : 'Governance decisions and approvals required from the Investment Committee and client leadership.'
+          }
         />
 
         {pendingDecisions.length === 0 ? (
@@ -818,7 +1022,23 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
             setSelectedRisk(null);
             onNavigateTab('risks');
           }}
-        />
+        >
+          {selectedRisk.scores ? (
+            <div>
+              <h3 className="text-2xs font-semibold text-ink-soft uppercase tracking-wide mb-2">
+                Severity breakdown
+              </h3>
+              <div className="bg-subtle border border-line rounded-lg p-2">
+                <RiskRadarChart scores={selectedRisk.scores} tone={severityTone(selectedRisk.severity)} />
+                <RiskScoreSummary scores={selectedRisk.scores} likelihood={selectedRisk.likelihood} />
+              </div>
+            </div>
+          ) : (
+            <p className="text-2xs text-ink-muted italic text-center">
+              Only overall severity was recorded for this risk — no 5-axis breakdown submitted yet.
+            </p>
+          )}
+        </RationaleDialog>
       )}
 
       {/* Target Company Financial Profile Modal */}

@@ -1,19 +1,22 @@
 import React, { useState } from 'react';
-import { Deal, Risk, OpenPoint, Role, Severity, Trend } from '../types';
-import { useEscapeKey } from './ui/primitives';
-import { 
-  AlertTriangle, 
-  CheckCircle2, 
-  Clock, 
-  TrendingUp, 
-  TrendingDown, 
-  Minus, 
-  UserCheck, 
-  Plus, 
-  Archive, 
-  Sparkles, 
-  X, 
-  Check 
+import { Deal, Risk, OpenPoint, Role, Severity, RiskScores, Trend } from '../types';
+import { useEscapeKey, Badge } from './ui/primitives';
+import { RiskAssessmentEditor } from './RiskAssessmentEditor';
+import { MID_SCORES, DEFAULT_SCORES_BY_SEVERITY, computeSeverityFromScores } from '../utils/riskScoring';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  TrendingUp,
+  TrendingDown,
+  Minus,
+  UserCheck,
+  Plus,
+  Archive,
+  Sparkles,
+  SlidersHorizontal,
+  X,
+  Check
 } from 'lucide-react';
 
 interface RisksAndOpenPointsViewProps {
@@ -23,6 +26,7 @@ interface RisksAndOpenPointsViewProps {
   onAddOpenPoint?: (openPoint: OpenPoint) => void;
   onResolveRisk: (riskId: string) => void;
   onCloseOpenPoint: (opId: string) => void;
+  onUpdateRiskAssessment: (riskId: string, severity: Severity, scores?: RiskScores, likelihood?: number) => void;
   onOpenCoach: (prompt?: string) => void;
 }
 
@@ -33,22 +37,53 @@ export const RisksAndOpenPointsView: React.FC<RisksAndOpenPointsViewProps> = ({
   onAddOpenPoint,
   onResolveRisk,
   onCloseOpenPoint,
+  onUpdateRiskAssessment,
   onOpenCoach
 }) => {
   const [activeTab, setActiveTab] = useState<'active' | 'archive'>('active');
   const [showAddRisk, setShowAddRisk] = useState(false);
   const [showAddOpenPoint, setShowAddOpenPoint] = useState(false);
+  const [assessingRiskId, setAssessingRiskId] = useState<string | null>(null);
 
   // Escape dismisses whichever overlay is open.
   useEscapeKey(() => {
     setShowAddRisk(false);
     setShowAddOpenPoint(false);
+    setAssessingRiskId(null);
   });
 
   const [newTitle, setNewTitle] = useState('');
   const [newSeverity, setNewSeverity] = useState<Severity>('medium');
   const [newMitigation, setNewMitigation] = useState('');
   const [newOwner, setNewOwner] = useState('Klarheit Deal Team');
+  const [newDetailed, setNewDetailed] = useState(false);
+  const [newScores, setNewScores] = useState<RiskScores>(MID_SCORES);
+  const [newLikelihood, setNewLikelihood] = useState(3);
+
+  // Assessment editor draft for whichever active risk is being re-scored.
+  const [assessSeverity, setAssessSeverity] = useState<Severity>('medium');
+  const [assessDetailed, setAssessDetailed] = useState(false);
+  const [assessScores, setAssessScores] = useState<RiskScores>(MID_SCORES);
+  const [assessLikelihood, setAssessLikelihood] = useState(3);
+
+  const startAssessing = (risk: Risk) => {
+    setAssessSeverity(risk.severity);
+    setAssessDetailed(!!risk.scores);
+    setAssessScores(risk.scores ?? DEFAULT_SCORES_BY_SEVERITY[risk.severity]);
+    setAssessLikelihood(risk.likelihood ?? 3);
+    setAssessingRiskId(risk.id);
+  };
+
+  const handleSaveAssessment = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assessingRiskId) return;
+    if (assessDetailed) {
+      onUpdateRiskAssessment(assessingRiskId, computeSeverityFromScores(assessScores, assessLikelihood), assessScores, assessLikelihood);
+    } else {
+      onUpdateRiskAssessment(assessingRiskId, assessSeverity, undefined, undefined);
+    }
+    setAssessingRiskId(null);
+  };
 
   // Open Point form state
   const [newOpTitle, setNewOpTitle] = useState('');
@@ -74,17 +109,22 @@ export const RisksAndOpenPointsView: React.FC<RisksAndOpenPointsViewProps> = ({
     const risk: Risk = {
       id: `risk-${Date.now()}`,
       title: newTitle,
-      severity: newSeverity,
+      severity: newDetailed ? computeSeverityFromScores(newScores, newLikelihood) : newSeverity,
       trend: 'stable',
       mitigation: newMitigation,
       owner: newOwner,
-      isResolved: false
+      isResolved: false,
+      scores: newDetailed ? newScores : undefined,
+      likelihood: newDetailed ? newLikelihood : undefined
     };
 
     onAddRisk(risk);
     setShowAddRisk(false);
     setNewTitle('');
     setNewMitigation('');
+    setNewDetailed(false);
+    setNewScores(MID_SCORES);
+    setNewLikelihood(3);
   };
 
   const handleCreateOpenPoint = (e: React.FormEvent) => {
@@ -208,17 +248,32 @@ export const RisksAndOpenPointsView: React.FC<RisksAndOpenPointsViewProps> = ({
                     <span className="text-ink-soft">{risk.mitigation}</span>
                   </div>
 
-                  {isDealTeam && (
-                    <div className="flex justify-end pt-1">
-                      <button
-                        onClick={() => onResolveRisk(risk.id)}
-                        className="min-h-11 sm:min-h-0 text-xs font-medium text-pos-ink bg-pos-surface hover:bg-pos-border px-2.5 py-1 rounded-lg border border-pos flex items-center space-x-1"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Mark Resolved</span>
-                      </button>
-                    </div>
-                  )}
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    {risk.scores ? (
+                      <Badge tone="brand">5-axis assessed</Badge>
+                    ) : (
+                      <Badge tone="neutral">Severity only</Badge>
+                    )}
+
+                    {isDealTeam && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => startAssessing(risk)}
+                          className="min-h-11 sm:min-h-0 text-xs font-medium text-brand-ink bg-brand-surface hover:bg-brand-border px-2.5 py-1 rounded-lg border border-brand flex items-center space-x-1"
+                        >
+                          <SlidersHorizontal className="w-3.5 h-3.5" />
+                          <span>Update assessment</span>
+                        </button>
+                        <button
+                          onClick={() => onResolveRisk(risk.id)}
+                          className="min-h-11 sm:min-h-0 text-xs font-medium text-pos-ink bg-pos-surface hover:bg-pos-border px-2.5 py-1 rounded-lg border border-pos flex items-center space-x-1"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Mark Resolved</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))}
 
@@ -377,33 +432,16 @@ export const RisksAndOpenPointsView: React.FC<RisksAndOpenPointsViewProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-ink-soft mb-1" htmlFor="risks-and-open-points-view-severity-2">
-                  Severity
-                </label>
-                <select id="risks-and-open-points-view-severity-2"
-                  value={newSeverity}
-                  onChange={(e) => setNewSeverity(e.target.value as Severity)}
-                  className="w-full text-xs font-semibold p-2.5 rounded-lg border border-line-strong"
-                >
-                  <option value="high">High Severity</option>
-                  <option value="medium">Medium Severity</option>
-                  <option value="low">Low Severity</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-ink-soft mb-1" htmlFor="risks-and-open-points-view-owner-3">
-                  Owner
-                </label>
-                <input id="risks-and-open-points-view-owner-3"
-                  type="text"
-                  value={newOwner}
-                  onChange={(e) => setNewOwner(e.target.value)}
-                  className="w-full text-xs p-2.5 rounded-lg border border-line-strong"
-                />
-              </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-soft mb-1" htmlFor="risks-and-open-points-view-owner-3">
+                Owner
+              </label>
+              <input id="risks-and-open-points-view-owner-3"
+                type="text"
+                value={newOwner}
+                onChange={(e) => setNewOwner(e.target.value)}
+                className="w-full text-xs p-2.5 rounded-lg border border-line-strong"
+              />
             </div>
 
             <div>
@@ -420,6 +458,18 @@ export const RisksAndOpenPointsView: React.FC<RisksAndOpenPointsViewProps> = ({
               />
             </div>
 
+            <RiskAssessmentEditor
+              severity={newSeverity}
+              onSeverityChange={setNewSeverity}
+              detailed={newDetailed}
+              onDetailedChange={setNewDetailed}
+              scores={newScores}
+              onScoresChange={setNewScores}
+              likelihood={newLikelihood}
+              onLikelihoodChange={setNewLikelihood}
+              idPrefix="new-risk"
+            />
+
             <div className="flex justify-end space-x-2 pt-3 border-t border-line">
               <button
                 type="button"
@@ -433,6 +483,54 @@ export const RisksAndOpenPointsView: React.FC<RisksAndOpenPointsViewProps> = ({
                 className="min-h-11 sm:min-h-0 px-4 py-2 bg-caution text-on-caution text-xs font-semibold rounded-lg hover:brightness-110 cursor-pointer"
               >
                 Create Risk
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Update Risk Assessment Modal (Deal Team) */}
+      {assessingRiskId && (
+        <div className="fixed inset-0 z-50 bg-scrim backdrop-blur-xs flex items-center justify-center p-4">
+          <form role="dialog" aria-modal="true" aria-labelledby="risks-and-open-points-view-assess-title" onSubmit={handleSaveAssessment} className="bg-surface rounded-xl shadow-xl border border-line w-full max-w-lg p-6 space-y-4 max-h-[88dvh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-line">
+              <h3 className="font-bold text-ink text-base" id="risks-and-open-points-view-assess-title">
+                Update Risk Assessment
+              </h3>
+              <button
+                type="button"
+                onClick={() => setAssessingRiskId(null)}
+                className="min-h-11 sm:min-h-0 p-1 text-ink-muted hover:text-ink-soft rounded"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <RiskAssessmentEditor
+              severity={assessSeverity}
+              onSeverityChange={setAssessSeverity}
+              detailed={assessDetailed}
+              onDetailedChange={setAssessDetailed}
+              scores={assessScores}
+              onScoresChange={setAssessScores}
+              likelihood={assessLikelihood}
+              onLikelihoodChange={setAssessLikelihood}
+              idPrefix="assess-risk"
+            />
+
+            <div className="flex justify-end space-x-2 pt-3 border-t border-line">
+              <button
+                type="button"
+                onClick={() => setAssessingRiskId(null)}
+                className="min-h-11 sm:min-h-0 px-4 py-2 border border-line-strong text-ink-soft text-xs font-semibold rounded-lg hover:bg-subtle cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="min-h-11 sm:min-h-0 px-4 py-2 bg-brand text-on-brand text-xs font-semibold rounded-lg hover:bg-brand-hover cursor-pointer"
+              >
+                Save Assessment
               </button>
             </div>
           </form>
