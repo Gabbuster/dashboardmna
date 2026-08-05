@@ -4,6 +4,7 @@ import { DEFAULT_TAB, isValidTab, tabById } from './navigation';
 import { Navbar } from './components/Navbar';
 import { DealHeader } from './components/DealHeader';
 import { DealHomeView } from './components/DealHomeView';
+import { TargetDataView } from './components/TargetDataView';
 import { WorkstreamsView } from './components/WorkstreamsView';
 import { RisksAndOpenPointsView } from './components/RisksAndOpenPointsView';
 import { TimelineView } from './components/TimelineView';
@@ -465,7 +466,6 @@ export default function App() {
         deals={deals}
         currentDeal={currentDeal}
         onSelectDeal={setCurrentDealId}
-        onOpenCoach={() => handleOpenCoachWithPrompt()}
         onOpenWeeklyUpdate={() => setShowWeeklyUpdateModal(true)}
         onOpenSetupWizard={() => setShowSetupWizard(true)}
         onOpenSettings={() => setShowSettings(true)}
@@ -497,10 +497,17 @@ export default function App() {
             onNavigateTab={setActiveTab}
             onOpenCoach={handleOpenCoachWithPrompt}
             onOpenWeeklyUpdate={() => setShowWeeklyUpdateModal(true)}
-            onSaveFinancials={handleUpdateFinancials}
             onCloseOpenPoint={handleCloseOpenPoint}
             onUpdateKeyDocuments={handleUpdateKeyDocuments}
             onUpdatePhases={handleUpdatePhases}
+          />
+        )}
+
+        {activeTab === 'target' && (
+          <TargetDataView
+            deal={currentDeal}
+            currentRole={currentRole}
+            onSaveFinancials={handleUpdateFinancials}
           />
         )}
 

@@ -18,6 +18,7 @@ export interface TabDef {
 
 export const TABS: readonly TabDef[] = [
   { id: 'home', label: 'Overview', longLabel: 'Deal Overview' },
+  { id: 'target', label: 'Target Data', longLabel: 'Target Company Data' },
   { id: 'workstreams', label: 'Workstreams', longLabel: 'Workstreams' },
   { id: 'risks', label: 'Risks', longLabel: 'Risks & Open Points' },
   { id: 'timeline', label: 'Timeline', longLabel: 'Timeline & Milestones' },

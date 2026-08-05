@@ -1,7 +1,6 @@
 import React from 'react';
 import { Role, Deal } from '../types';
 import {
-  Sparkles,
   Clock,
   Settings,
   ChevronDown,
@@ -20,7 +19,6 @@ interface NavbarProps {
   authorizedDealIds?: string[];
   currentDeal: Deal;
   onSelectDeal: (dealId: string) => void;
-  onOpenCoach: () => void;
   onOpenWeeklyUpdate: () => void;
   onOpenSetupWizard: () => void;
   onOpenSettings: () => void;
@@ -80,7 +78,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   authorizedDealIds = [],
   currentDeal,
   onSelectDeal,
-  onOpenCoach,
   onOpenWeeklyUpdate,
   onOpenSetupWizard,
   onOpenSettings,
@@ -244,20 +241,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           </ul>
         </div>
       </nav>
-
-      {/* Floating Deal Coach launcher */}
-      {currentDeal.branding.coachEnabled && (
-        <button
-          onClick={onOpenCoach}
-          id="btn-ask-deal-coach"
-          className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-50 flex items-center gap-2 bg-chrome hover:bg-chrome-raised text-on-chrome font-semibold text-sm pl-4 pr-5 min-h-12 rounded-full shadow-lg border border-brand-border transition-colors duration-200 cursor-pointer"
-        >
-          {/* The pinging halo that used to sit here was decorative motion on an
-              infinite loop — that treatment is reserved for loading feedback. */}
-          <Sparkles className="w-4 h-4 text-brand-ink" aria-hidden="true" />
-          Ask AI IB
-        </button>
-      )}
     </header>
   );
 };

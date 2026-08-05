@@ -1,26 +1,23 @@
 import React, { useState } from 'react';
-import { Deal, Role, CompanyFinancials, Workstream, Risk, KeyDocument } from '../types';
-import { CompanyFinancialsModal } from './CompanyFinancialsModal';
+import { Deal, Role, Workstream, Risk, KeyDocument } from '../types';
 import { RiskRadarChart, RiskScoreSummary } from './RiskRadarChart';
-import { 
-  ShieldCheck, 
-  AlertTriangle, 
-  AlertCircle, 
-  Clock, 
-  Calendar, 
-  Layers, 
-  TrendingUp, 
+import {
+  ShieldCheck,
+  AlertTriangle,
+  AlertCircle,
+  Clock,
+  Calendar,
+  Layers,
+  TrendingUp,
   TrendingDown,
-  Minus,
   Plus,
-  ArrowRight, 
-  CheckCircle2, 
-  FileText, 
-  UserCheck, 
+  ArrowRight,
+  CheckCircle2,
+  FileText,
+  UserCheck,
   Sparkles,
   ExternalLink,
   Building2,
-  BarChart3,
   Users,
   CreditCard,
   Activity,
@@ -53,25 +50,10 @@ interface DealHomeViewProps {
   onNavigateTab: (tab: string) => void;
   onOpenCoach: (prompt?: string) => void;
   onOpenWeeklyUpdate: () => void;
-  onSaveFinancials?: (financials: CompanyFinancials) => void;
   onCloseOpenPoint?: (pointId: string) => void;
   onUpdateKeyDocuments?: (updatedDocs: KeyDocument[]) => void;
   onUpdatePhases?: (phaseSet: string[], currentPhase: string) => void;
 }
-
-const DEFAULT_FINANCIALS: CompanyFinancials = {
-  targetCompanyName: 'Titan Tech Solutions AB',
-  industrySector: 'Enterprise SaaS & Cloud Infrastructure',
-  headquarters: 'Stockholm, Sweden',
-  description: 'Nordic enterprise software leader delivering cloud infrastructure and cybersecurity management across European B2B clients.',
-  currency: '€',
-  unit: '€M',
-  years: [
-    { year: '2023', revenue: 18.5, ebitda: 3.2, capex: 1.1, netDebt: 8.5, employees: 142 },
-    { year: '2024', revenue: 22.1, ebitda: 4.8, capex: 1.4, netDebt: 6.2, employees: 165 },
-    { year: '2025', revenue: 26.4, ebitda: 6.1, capex: 1.8, netDebt: 4.1, employees: 185 },
-  ]
-};
 
 const DEFAULT_KEY_DOCS: KeyDocument[] = [
   {
@@ -163,6 +145,16 @@ const SummaryList: React.FC<{
     crit: 'border-l-crit',
   };
 
+  // A light tint of the same tone as the left edge, so the accent colour
+  // reads as the row's fill rather than sitting alone as a thin stripe.
+  const TINT_BG: Record<Tone, string> = {
+    neutral: 'bg-surface hover:bg-subtle',
+    brand: 'bg-brand-surface hover:bg-brand-border',
+    pos: 'bg-pos-surface hover:bg-pos-border',
+    caution: 'bg-caution-surface hover:bg-caution-border',
+    crit: 'bg-crit-surface hover:bg-crit-border',
+  };
+
   return (
     <ul className={`grid gap-2 ${columns === 2 ? 'sm:grid-cols-2' : 'grid-cols-1'}`}>
       {items.map((item) => (
@@ -171,7 +163,7 @@ const SummaryList: React.FC<{
             type="button"
             onClick={item.onSelect}
             aria-label={item.actionHint}
-            className={`w-full text-left p-2.5 rounded-lg border border-line border-l-4 bg-surface hover:bg-subtle hover:border-line-strong transition-colors duration-200 cursor-pointer flex items-center justify-between gap-2 group ${EDGE[item.tone]}`}
+            className={`w-full text-left p-2.5 rounded-lg border border-line border-l-4 hover:border-line-strong transition-colors duration-200 cursor-pointer flex items-center justify-between gap-2 group ${EDGE[item.tone]} ${TINT_BG[item.tone]}`}
           >
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5">
@@ -287,15 +279,12 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
   onNavigateTab,
   onOpenCoach,
   onOpenWeeklyUpdate,
-  onSaveFinancials,
   onCloseOpenPoint,
   onUpdateKeyDocuments,
   onUpdatePhases
 }) => {
-  const [showFinancialsModal, setShowFinancialsModal] = useState(false);
   const [selectedWorkstream, setSelectedWorkstream] = useState<Workstream | null>(null);
   const [selectedRisk, setSelectedRisk] = useState<Risk | null>(null);
-  const [isTargetExpanded, setIsTargetExpanded] = useState(false);
 
   // Phase editor state (deal team / firm admin only)
   const [isEditingPhases, setIsEditingPhases] = useState(false);
@@ -408,10 +397,6 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
 
   const isDealTeam = currentRole === 'deal_team' || currentRole === 'firm_admin';
 
-  // Target company financial data for nutshell banner
-  const finData = deal.companyFinancials || DEFAULT_FINANCIALS;
-  const latestFY = finData.years[finData.years.length - 1] || finData.years[0];
-
   // Active decisions to be taken — overdue first, since that's what an exec
   // actually needs to act on.
   const pendingDecisions = deal.openPoints
@@ -435,8 +420,12 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
           person rather than diffed from state. Always rendered, even with
           nothing published yet: a card that only appears once there's news is
           indistinguishable from a broken one. */}
+      {/* Plain div, not <Card>: the primitive hardcodes bg-surface ahead of
+          its className slot, and that utility sorts after every tone tint in
+          the generated stylesheet — so an appended bg-brand-surface would
+          always lose the cascade. */}
       {(isDealTeam || lastUpdate) && (
-        <Card pad="sm" className="space-y-2 border-l-4 border-l-brand">
+        <div className="border border-line rounded-xl p-4 space-y-2 border-l-4 border-l-brand bg-brand-surface">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-sm font-semibold text-ink leading-tight">
@@ -458,21 +447,17 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
           {lastUpdate && (
             lastUpdate.lines.length > 0 ? (
               <ol className="space-y-1 list-decimal list-inside marker:text-ink-muted marker:text-2xs">
-                {lastUpdate.lines.map((line) => {
-                  const ws = deal.workstreams.find((w) => w.id === line.workstreamId);
-                  return (
-                    <li key={line.id} className="text-xs text-ink leading-snug">
-                      {line.text}
-                      {ws && <Badge tone="brand" className="ml-1.5 align-middle">{ws.name}</Badge>}
-                    </li>
-                  );
-                })}
+                {lastUpdate.lines.map((line) => (
+                  <li key={line.id} className="text-xs text-ink leading-snug">
+                    {line.text}
+                  </li>
+                ))}
               </ol>
             ) : (
               <p className="text-xs text-ink-soft italic">No material developments to report this week.</p>
             )
           )}
-        </Card>
+        </div>
       )}
 
       {/* 1. Mandate lifecycle + next milestone.
@@ -607,43 +592,59 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
               </div>
             </div>
 
-            {/* Desktop stepper. An ordered list, so the phase sequence is
-                conveyed structurally and not only by left-to-right placement. */}
-            <ol
-              className="hidden sm:grid gap-2"
-              style={{ gridTemplateColumns: `repeat(auto-fit, minmax(120px, 1fr))` }}
-            >
+            {/* Desktop stepper: a connected path rather than a grid of boxes,
+                so "how far along are we" reads in one glance instead of
+                requiring a scan across five separate tiles. Each segment
+                between two nodes fills in once the earlier node is done. */}
+            <ol className="hidden sm:flex items-start">
               {deal.phaseSet.map((phase, idx) => {
                 const currentIndex = deal.phaseSet.indexOf(deal.currentPhase);
                 const isCurrent = phase === deal.currentPhase;
                 const isCompleted = idx < currentIndex;
+                const isLast = idx === deal.phaseSet.length - 1;
 
                 return (
                   <li
                     key={phase}
                     aria-current={isCurrent ? 'step' : undefined}
-                    className={`p-2.5 rounded-lg text-center border transition-colors duration-200 ${
-                      isCurrent
-                        ? 'bg-brand text-on-brand border-brand font-semibold'
-                        : isCompleted
-                          ? 'bg-pos-surface text-pos-ink border-pos-border font-medium'
-                          : 'bg-subtle text-ink-muted border-line'
-                    }`}
+                    className={`flex items-start ${isLast ? '' : 'flex-1'}`}
                   >
-                    <div className="text-2xs uppercase font-semibold tracking-wide opacity-80">
-                      Phase {String(idx + 1).padStart(2, '0')}
+                    <div className="flex flex-col items-center gap-1.5 shrink-0 w-20">
+                      <span
+                        className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 transition-colors duration-200 ${
+                          isCurrent
+                            ? 'bg-brand text-on-brand ring-4 ring-brand-surface'
+                            : isCompleted
+                              ? 'bg-pos text-on-pos'
+                              : 'bg-surface border-2 border-line text-ink-muted'
+                        }`}
+                      >
+                        {isCompleted ? (
+                          <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                        ) : (
+                          idx + 1
+                        )}
+                      </span>
+                      <span
+                        className={`text-2xs text-center leading-tight truncate w-full ${
+                          isCurrent ? 'font-semibold text-ink' : isCompleted ? 'text-ink-soft' : 'text-ink-muted'
+                        }`}
+                      >
+                        {phase}
+                      </span>
+                      {/* Text status, so the state does not rest on colour alone. */}
+                      <span className="text-2xs font-semibold text-brand-ink h-3.5 leading-none">
+                        {isCurrent ? 'Active' : ' '}
+                      </span>
                     </div>
-                    <div className="text-xs tracking-tight truncate mt-0.5">{phase}</div>
-                    {/* Text status, so the state does not rest on colour alone. */}
-                    <div className="mt-1 flex items-center justify-center gap-1 text-2xs font-semibold">
-                      {isCompleted && (
-                        <>
-                          <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                          Done
-                        </>
-                      )}
-                      {isCurrent && <>Active</>}
-                    </div>
+                    {!isLast && (
+                      <span
+                        aria-hidden="true"
+                        className={`flex-1 h-0.5 mt-4 transition-colors duration-500 ${
+                          isCompleted ? 'bg-pos' : 'bg-strong'
+                        }`}
+                      />
+                    )}
                   </li>
                 );
               })}
@@ -719,114 +720,18 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
 
       </Card>
 
-      {/* 2. Target Company Profile & Financial KPIs (collapsible) */}
-      <Card pad="none" className="overflow-hidden">
-        {/* The whole bar is the control. It used to be a clickable <div> wrapping
-            a <button> that had no handler of its own — so the disclosure could be
-            focused by keyboard but not actually operated. */}
-        <h2>
-          <button
-            type="button"
-            onClick={() => setIsTargetExpanded(!isTargetExpanded)}
-            aria-expanded={isTargetExpanded}
-            aria-controls="target-profile-panel"
-            className="w-full text-left p-3.5 sm:p-4 bg-subtle hover:bg-strong transition-colors duration-200 cursor-pointer flex items-center justify-between gap-3"
-          >
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold text-ink truncate">
-                {finData.targetCompanyName}
-              </span>
-              {!isTargetExpanded && (
-                <span className="block text-xs text-ink-soft truncate mt-0.5" data-numeric>
-                  Rev {finData.currency}
-                  {latestFY.revenue}M · EBITDA {finData.currency}
-                  {latestFY.ebitda}M ({((latestFY.ebitda / latestFY.revenue) * 100).toFixed(0)}%)
-                  <span className="hidden sm:inline text-ink-muted"> — show financials &amp; profile</span>
-                </span>
-              )}
-            </span>
-
-            <span
-              aria-hidden="true"
-              className="w-8 h-8 text-ink-soft bg-surface border border-line rounded-lg flex items-center justify-center shrink-0"
-            >
-              {isTargetExpanded ? <Minus className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-            </span>
-          </button>
-        </h2>
-
-        {/* Expanded Content Body */}
-        {isTargetExpanded && (
-          <div id="target-profile-panel" className="p-4 sm:p-5 space-y-4 border-t border-line">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-
-              {/* Target Description */}
-              <div className="lg:max-w-xs space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-2xs font-semibold uppercase text-ink-muted tracking-wide">
-                    Target profile
-                  </span>
-                  <span className="text-2xs text-ink-muted font-medium border-l border-line pl-2">
-                    {finData.industrySector}
-                  </span>
-                </div>
-                <p className="text-sm text-ink-soft leading-relaxed">
-                  {finData.description || 'Nordic enterprise software leader delivering cloud infrastructure and cybersecurity management across European B2B clients.'}
-                </p>
-              </div>
-
-              {/* Financial KPIs. StatTile keeps label/value treatment identical
-                  across every readout instead of five near-copies. */}
-              <dl className="grid grid-cols-2 sm:grid-cols-5 gap-2 flex-1 lg:max-w-2xl">
-                <StatTile label="Revenue" value={`${finData.currency}${latestFY.revenue}M`} />
-                <StatTile
-                  label="EBITDA"
-                  tone="brand"
-                  value={`${finData.currency}${latestFY.ebitda}M`}
-                  hint={`(${((latestFY.ebitda / latestFY.revenue) * 100).toFixed(0)}%)`}
-                />
-                <StatTile label="CAPEX" value={`${finData.currency}${latestFY.capex}M`} />
-                <StatTile
-                  label="Net debt"
-                  tone="caution"
-                  value={`${finData.currency}${latestFY.netDebt}M`}
-                />
-                <StatTile
-                  label="People"
-                  value={latestFY.employees}
-                  hint="FTEs"
-                />
-              </dl>
-
-              {/* Trigger Modal Button */}
-              <Button
-                variant="neutral"
-                size="sm"
-                onClick={() => setShowFinancialsModal(true)}
-                className="shrink-0"
-              >
-                <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
-                3Y executive graphs
-                <ArrowRight className="w-3 h-3" aria-hidden="true" />
-              </Button>
-
-            </div>
-          </div>
-        )}
-      </Card>
-
 
       {/* 3. Deal headline.
           The RAG badge that used to sit here is now in the persistent header, so
           this card carries the one thing it uniquely says: the current headline.
           A coloured left edge keeps the status association without repeating it. */}
       <div
-        className={`bg-surface border border-line border-l-4 rounded-xl p-4 sm:p-5 ${
+        className={`border border-line border-l-4 rounded-xl p-4 sm:p-5 ${
           deal.overallStatus === 'green'
-            ? 'border-l-pos'
+            ? 'border-l-pos bg-pos-surface'
             : deal.overallStatus === 'amber'
-              ? 'border-l-caution'
-              : 'border-l-crit'
+              ? 'border-l-caution bg-caution-surface'
+              : 'border-l-crit bg-crit-surface'
         }`}
       >
         <h2 className="text-2xs font-semibold uppercase tracking-wide text-ink-muted">
@@ -886,12 +791,10 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
         </Card>
       </div>
 
-      {/* Key Executive Decisions To Be Taken Section.
-          A neutral card with a caution edge rather than a fully tinted panel:
-          an all-amber block competes with the RAG badges that actually encode
-          deal status, and it is the loudest thing on the page for information
-          that is not always urgent. */}
-      <Card className="border-l-4 border-l-caution space-y-3.5">
+      {/* Key Executive Decisions To Be Taken Section. Tinted to match its
+          caution edge, consistent with the other accented cards on this page.
+          Plain div, not <Card>: see the note on the weekly-update card above. */}
+      <div className="border border-line rounded-xl p-4 sm:p-5 border-l-4 border-l-caution bg-caution-surface space-y-3.5">
         <CardHeader
           as="h2"
           title="Key decisions to be taken"
@@ -945,7 +848,7 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
             })}
           </ul>
         )}
-      </Card>
+      </div>
 
 
 
@@ -1039,16 +942,6 @@ export const DealHomeView: React.FC<DealHomeViewProps> = ({
             </p>
           )}
         </RationaleDialog>
-      )}
-
-      {/* Target Company Financial Profile Modal */}
-      {showFinancialsModal && (
-        <CompanyFinancialsModal
-          financials={finData}
-          onClose={() => setShowFinancialsModal(false)}
-          onSaveFinancials={onSaveFinancials}
-          isDealTeam={isDealTeam}
-        />
       )}
     </div>
   );
